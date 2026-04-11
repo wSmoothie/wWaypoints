@@ -49,6 +49,8 @@ public final class WaypointOverlayLabelRenderer {
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
 	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
+	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
+	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
 	private static final String WAYPOINT_ICON_ALPHA_PREFIX = "wwaypoints_icon_alpha:";
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 
@@ -88,6 +90,21 @@ public final class WaypointOverlayLabelRenderer {
 			return d.labelEyeOffset;
 		}
 		return base;
+	}
+
+	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
+		if (cfg == null || cfg.alwaysShowDistance) {
+			return 1.0f;
+		}
+		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
+			return 1.0f;
+		}
+		if (distanceBlocks <= DISTANCE_NEAR_FADE_END_BLOCKS) {
+			return 0.0f;
+		}
+		float fade = (float) ((distanceBlocks - DISTANCE_NEAR_FADE_END_BLOCKS)
+			/ (double) (DISTANCE_NEAR_FADE_START_BLOCKS - DISTANCE_NEAR_FADE_END_BLOCKS));
+		return Mth.clamp(fade, 0.0f, 1.0f);
 	}
 
 	public static void clearSpriteCache() {
@@ -569,8 +586,12 @@ public final class WaypointOverlayLabelRenderer {
 			labelType = Waypoint.LabelType.INITIAL;
 		}
 
-		int distanceBlocks = distanceToPlayerBlocks(worldX, worldY, worldZ, playerX, playerY, playerZ);
+		double exactDistanceBlocks = distanceToPlayerDistance(worldX, worldY, worldZ, playerX, playerY, playerZ);
+		int distanceBlocks = (int) Math.round(exactDistanceBlocks);
 		String distanceText = showDistance ? wp.getDistanceLabel(distanceBlocks) : null;
+		float distanceAlphaMul = distanceText != null && !distanceText.isEmpty()
+			? distanceDisplayAlpha(cfg, exactDistanceBlocks)
+			: 1.0f;
 
 			float userScale = Mth.clamp(iconScale, 0.05f, 20.0f);
 			float scale = computeFinalScale(userScale, camDistance);
@@ -678,6 +699,10 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		if (distanceText != null && !distanceText.isEmpty()) {
+			int distanceBgA = Mth.clamp(Math.round(bgA * distanceAlphaMul), 0, 255);
+			int distanceTextA = Mth.clamp(Math.round(textA * distanceAlphaMul), 0, 255);
+			int distanceTextArgb = (distanceTextA << 24) | 0xFFFFFF;
+			int distanceShadowArgb = shadowColor(cfg, wp.getColor(), distanceTextA);
 			int distW = Math.max(0, font.width(distanceText));
 			int distH = font.lineHeight;
 			int distBoxW = Math.max(1, (int) Math.ceil(distW * distanceContentScale) + padPx * 2);
@@ -687,12 +712,13 @@ public final class WaypointOverlayLabelRenderer {
 			int distCenterY = (mainBoxH / 2) + BOX_GAP_PX + (distBoxH / 2);
 			int distX0 = -distBoxW / 2;
 			int distY0 = distCenterY - distBoxH / 2;
-			if (bgA > 0) {
-				g.fill(distX0, distY0, distX0 + distBoxW, distY0 + distBoxH, bgArgb);
+			if (distanceBgA > 0) {
+				int distanceBgArgb = (distanceBgA << 24) | baseBgRgb;
+				g.fill(distX0, distY0, distX0 + distBoxW, distY0 + distBoxH, distanceBgArgb);
 			}
 			g.pose().pushMatrix();
 			g.pose().translate(0.0f, distCenterY);
-			drawCenteredStringScaled(g, font, distanceText, 0, 0, textArgb, shadowArgb, distanceContentScale);
+			drawCenteredStringScaled(g, font, distanceText, 0, 0, distanceTextArgb, distanceShadowArgb, distanceContentScale);
 			g.pose().popMatrix();
 		}
 
@@ -1025,11 +1051,11 @@ public final class WaypointOverlayLabelRenderer {
 		return (r << 16) | (g << 8) | b;
 	}
 
-	private static int distanceToPlayerBlocks(double worldX, double worldY, double worldZ, double playerX, double playerY, double playerZ) {
+	private static double distanceToPlayerDistance(double worldX, double worldY, double worldZ, double playerX, double playerY, double playerZ) {
 		double dx = worldX - playerX;
 		double dy = worldY - playerY;
 		double dz = worldZ - playerZ;
-		return (int) Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
 	private static final class DoubleRef {

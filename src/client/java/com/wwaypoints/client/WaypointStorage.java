@@ -54,8 +54,18 @@ public class WaypointStorage {
 
 		public static DimensionKey fromId(String id) {
 			if (id == null) return OVERWORLD;
+			String normalized = id.trim().toLowerCase(java.util.Locale.ROOT);
+			if ("minecraft:game_world".equals(normalized) || normalized.endsWith(":game_world")) {
+				return OVERWORLD;
+			}
+			if ("minecraft:game_nether".equals(normalized) || normalized.endsWith(":game_nether") || "minecraft:nether".equals(normalized)) {
+				return NETHER;
+			}
+			if ("minecraft:game_end".equals(normalized) || normalized.endsWith(":game_end") || "minecraft:end".equals(normalized)) {
+				return END;
+			}
 			for (DimensionKey k : values()) {
-				if (k.id.equals(id)) return k;
+				if (k.id.equals(normalized)) return k;
 			}
 			return OVERWORLD;
 		}
@@ -221,8 +231,27 @@ public class WaypointStorage {
 			path = getLegacyPath(worldId);
 		}
 		if (!Files.exists(path)) {
-			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
+			return emptyLoadResult();
 		}
+		LoadResult loaded = tryLoad(path);
+		if (loaded != null) {
+			return loaded;
+		}
+		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
+		if (Files.exists(bak)) {
+			loaded = tryLoad(bak);
+			if (loaded != null) {
+				return loaded;
+			}
+		}
+		return emptyLoadResult();
+	}
+
+	private static LoadResult emptyLoadResult() {
+		return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
+	}
+
+	private static LoadResult tryLoad(Path path) {
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
 			List<Waypoint> waypoints = new ArrayList<>();
@@ -299,8 +328,8 @@ public class WaypointStorage {
 			}
 
 			return new LoadResult(waypoints, trapsById, clumpsById, groupsById, foldersById, foldedGroupIds, foldedFolderIds, navStack);
-		} catch (IOException e) {
-			return new LoadResult(new ArrayList<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>());
+		} catch (Exception ignored) {
+			return null;
 		}
 	}
 
@@ -468,6 +497,19 @@ public class WaypointStorage {
 			} catch (Exception ignored) {
 			}
 		}
+		if (obj.has("partyLastEditorNode") || obj.has("partyLastEditorUuid") || obj.has("partyLastEditorName") || obj.has("partyLastEditAtMs") || obj.has("partyLastChangeSummary")) {
+			String node = obj.has("partyLastEditorNode") ? obj.get("partyLastEditorNode").getAsString() : "";
+			String uuid = obj.has("partyLastEditorUuid") ? obj.get("partyLastEditorUuid").getAsString() : "";
+			String editor = obj.has("partyLastEditorName") ? obj.get("partyLastEditorName").getAsString() : "";
+			String changeSummary = obj.has("partyLastChangeSummary") ? obj.get("partyLastChangeSummary").getAsString() : "";
+			long atMs = 0L;
+			try {
+				atMs = obj.has("partyLastEditAtMs") ? obj.get("partyLastEditAtMs").getAsLong() : 0L;
+			} catch (Exception ignored) {
+			}
+			waypoint.setPartyLastEditor(node, uuid, editor, atMs);
+			waypoint.setPartyLastChangeSummary(changeSummary);
+		}
 		if (!waypoint.isHidden() && obj.has("tags") && obj.get("tags").isJsonArray()) {
 			// Legacy migration: builtin:hidden tag.
 			JsonArray tags = obj.getAsJsonArray("tags");
@@ -570,6 +612,8 @@ public class WaypointStorage {
 		try {
 			Files.createDirectories(path.getParent());
 		} catch (IOException ignored) {}
+		Path tmp = path.resolveSibling(path.getFileName().toString() + ".tmp");
+		Path bak = path.resolveSibling(path.getFileName().toString() + ".bak");
 
 		JsonObject root = new JsonObject();
 		root.addProperty("version", CURRENT_VERSION);
@@ -676,6 +720,17 @@ public class WaypointStorage {
 			if (waypoint.getType() == Waypoint.Type.GROUP && waypoint.hasGroupCollapseDistanceOverride()) {
 				obj.addProperty("collapseDistance", waypoint.getGroupCollapseDistanceOverride());
 			}
+			if (waypoint.getPartyLastEditAtMs() > 0L
+				|| (waypoint.getPartyLastEditorNode() != null && !waypoint.getPartyLastEditorNode().isBlank())
+				|| (waypoint.getPartyLastEditorUuid() != null && !waypoint.getPartyLastEditorUuid().isBlank())
+				|| (waypoint.getPartyLastEditorName() != null && !waypoint.getPartyLastEditorName().isBlank())
+				|| (waypoint.getPartyLastChangeSummary() != null && !waypoint.getPartyLastChangeSummary().isBlank())) {
+				obj.addProperty("partyLastEditorNode", waypoint.getPartyLastEditorNode());
+				obj.addProperty("partyLastEditorUuid", waypoint.getPartyLastEditorUuid());
+				obj.addProperty("partyLastEditorName", waypoint.getPartyLastEditorName());
+				obj.addProperty("partyLastChangeSummary", waypoint.getPartyLastChangeSummary());
+				obj.addProperty("partyLastEditAtMs", waypoint.getPartyLastEditAtMs());
+			}
 
 			if (waypoint.getType() == Waypoint.Type.CLUMP) {
 				ClumpData clump = clumpsById != null ? clumpsById.get(waypoint.getId()) : null;
@@ -719,9 +774,24 @@ public class WaypointStorage {
 		}
 		root.add("waypoints", array);
 
-		try (BufferedWriter writer = Files.newBufferedWriter(path)) {
+		try (BufferedWriter writer = Files.newBufferedWriter(tmp)) {
 			GSON.toJson(root, writer);
 		} catch (IOException ignored) {
+			return;
+		}
+		try {
+			if (Files.exists(path)) {
+				Files.copy(path, bak, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+			}
+		} catch (IOException ignored) {
+		}
+		try {
+			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+		} catch (IOException ignored) {
+			try {
+				Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException ignored2) {
+			}
 		}
 	}
 }

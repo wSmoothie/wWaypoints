@@ -14,6 +14,8 @@ import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.WaypointTemplates;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointFadeDefaults;
+import com.wwaypoints.client.PartyLinkSync;
+import com.wwaypoints.client.screen.PartyLinkEnableConfirmScreen;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
@@ -70,6 +72,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -106,6 +109,9 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	
 	public static final WaypointManager waypointManager = new WaypointManager();
+	private static final PartyLinkSync partyLinkSync = new PartyLinkSync();
+	private static final long PARTY_LINK_AUTO_LOG_INTERVAL_MS = 30_000L;
+	private static long lastPartyLinkAutoLogAtMs;
 
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_GROUP_IDS_BY_CONTEXT = new java.util.HashMap<>();
 	private static final java.util.Map<String, java.util.Set<String>> FOLDED_FOLDER_IDS_BY_CONTEXT = new java.util.HashMap<>();
@@ -133,8 +139,8 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static final int DEATH_WAYPOINT_COLOR = 0xC8C8C8;
 	private static final double DEATH_WAYPOINT_DELETE_DIST_SQ = 5.0 * 5.0;
-	private static final String LATEST_DEATH_WAYPOINT_NAME = "Latest Death";
-	private static final String OLD_DEATH_WAYPOINT_NAME = "Old Death";
+	private static final String LATEST_DEATH_WAYPOINT_NAME = "\u2620 Latest Death";
+	private static final String OLD_DEATH_WAYPOINT_NAME = "\u2620 Old Death";
 	private static final String DEATHS_FOLDER_NAME = "Deaths";
 	private static final String DEATHS_FOLDER_ICON_ID = "minecraft:structure_void";
 	private static final String DEATHS_FOLDER_ICON_ID_LEGACY = "wwaypoints:deaths_folder";
@@ -408,6 +414,11 @@ public class wWaypointsClient implements ClientModInitializer {
 		boolean enabled = cfg != null && cfg.toggleSneakImprovements && cfg.sneakKeybindOverrides;
 
 		boolean physicalSneakDown = isPhysicalSneakKeyDown(client);
+		if (client != null && client.screen != null) {
+			toggleSneakCancelArmed = false;
+			toggleSneakNormalKeyWasDown = physicalSneakDown;
+			return;
+		}
 		if (!enabled || !toggleSneakEnabled) {
 			toggleSneakCancelArmed = false;
 			toggleSneakNormalKeyWasDown = physicalSneakDown;
@@ -522,6 +533,10 @@ public class wWaypointsClient implements ClientModInitializer {
 		return openWaypointSettingsKey;
 	}
 
+	public static KeyMapping getToggleSneakKey() {
+		return toggleSneakKey;
+	}
+
 	public static boolean isToggleSneakEnabled() {
 		return toggleSneakEnabled;
 	}
@@ -564,6 +579,249 @@ public class wWaypointsClient implements ClientModInitializer {
 		return signGuiPopupToggleKey;
 	}
 
+	public static Component getKeybindDisplayLabel(KeyMapping mapping) {
+		if (mapping == null) {
+			return Component.literal("Unbound");
+		}
+		String saved = null;
+		try {
+			saved = mapping.saveString();
+		} catch (Throwable ignored) {
+		}
+		boolean savedUnknown = saved == null
+			|| saved.isBlank()
+			|| "key.keyboard.unknown".equalsIgnoreCase(saved)
+			|| "key.mouse.unknown".equalsIgnoreCase(saved);
+		InputConstants.Key key = getCurrentKeyForKeyMapping(mapping);
+		try {
+			Component label = mapping.getTranslatedKeyMessage();
+			String text = label != null ? label.getString().trim() : "";
+			if (!savedUnknown && !text.isBlank() && !"None".equalsIgnoreCase(text) && !"Unbound".equalsIgnoreCase(text) && !"Unknown".equalsIgnoreCase(text)) {
+				return label;
+			}
+		} catch (Throwable ignored) {
+		}
+		if (key == null || isUnknownKey(key)) {
+			if (!savedUnknown) {
+				String prettySaved = prettySavedKeyName(saved);
+				if (prettySaved != null && !prettySaved.isBlank()) {
+					return Component.literal(prettySaved);
+				}
+			}
+			return Component.literal("Unbound");
+		}
+		try {
+			Component label = key.getDisplayName();
+			if (label != null && !label.getString().isBlank() && !"None".equalsIgnoreCase(label.getString().trim()) && !"Unbound".equalsIgnoreCase(label.getString().trim())) {
+				return label;
+			}
+		} catch (Throwable ignored) {
+		}
+		String pretty = prettyInputKeyName(key);
+		if (pretty != null && !pretty.isBlank()) {
+			return Component.literal(pretty);
+		}
+		String prettySaved = prettySavedKeyName(saved);
+		if (prettySaved != null && !prettySaved.isBlank()) {
+			return Component.literal(prettySaved);
+		}
+		return Component.literal("Unbound");
+	}
+
+	public static InputConstants.Key resolveInputKey(net.minecraft.client.input.KeyEvent event) {
+		if (event == null) {
+			return null;
+		}
+		int keyCode = event.key();
+		int scanCode = extractKeyEventScanCode(event);
+		try {
+			InputConstants.Key resolved = InputConstants.getKey(event);
+			if (resolved != null && !isUnknownKey(resolved)) {
+				return resolved;
+			}
+		} catch (Throwable ignored) {
+		}
+		if (keyCode != GLFW.GLFW_KEY_UNKNOWN) {
+			return InputConstants.Type.KEYSYM.getOrCreate(keyCode);
+		}
+		if (scanCode >= 0) {
+			try {
+				return InputConstants.Type.SCANCODE.getOrCreate(scanCode);
+			} catch (Throwable ignored) {
+			}
+		}
+		return null;
+	}
+
+	public static void rebindKeyMapping(KeyMapping mapping, InputConstants.Key key) {
+		if (mapping == null) {
+			return;
+		}
+		InputConstants.Key next = key != null ? key : unknownInputKey();
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			mapping.setKey(next);
+			KeyMapping.resetMapping();
+			if (mc != null && mc.options != null) {
+				mc.options.save();
+			}
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static boolean isUnknownKey(InputConstants.Key key) {
+		if (key == null) {
+			return true;
+		}
+		return key.getType() == InputConstants.Type.KEYSYM && key.getValue() == GLFW.GLFW_KEY_UNKNOWN;
+	}
+
+	private static String prettyInputKeyName(InputConstants.Key key) {
+		if (key == null) {
+			return null;
+		}
+		String raw;
+		try {
+			raw = key.getName();
+		} catch (Throwable ignored) {
+			return null;
+		}
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		String name = raw.trim();
+		if (name.startsWith("key.keyboard.")) {
+			name = name.substring("key.keyboard.".length());
+		} else if (name.startsWith("key.mouse.")) {
+			name = "mouse." + name.substring("key.mouse.".length());
+		}
+		name = name.replace('_', ' ').replace('.', ' ').trim();
+		if (name.isBlank()) {
+			return null;
+		}
+		String[] parts = name.split("\\s+");
+		StringBuilder sb = new StringBuilder(name.length() + 4);
+		for (int i = 0; i < parts.length; i++) {
+			String part = parts[i];
+			if (part.isEmpty()) {
+				continue;
+			}
+			if (sb.length() > 0) {
+				sb.append(' ');
+			}
+			if (part.length() == 1) {
+				sb.append(part.toUpperCase(java.util.Locale.ROOT));
+				continue;
+			}
+			if ("kp".equals(part) || "keypad".equals(part)) {
+				sb.append("Numpad");
+				continue;
+			}
+			if (part.length() >= 2 && part.length() <= 3 && (part.charAt(0) == 'f' || part.charAt(0) == 'F') && Character.isDigit(part.charAt(1))) {
+				sb.append(part.toUpperCase(java.util.Locale.ROOT));
+				continue;
+			}
+			sb.append(Character.toUpperCase(part.charAt(0)));
+			if (part.length() > 1) {
+				sb.append(part.substring(1));
+			}
+		}
+		return sb.toString();
+	}
+
+	private static String prettySavedKeyName(String raw) {
+		if (raw == null || raw.isBlank() || "key.keyboard.unknown".equalsIgnoreCase(raw) || "key.mouse.unknown".equalsIgnoreCase(raw)) {
+			return null;
+		}
+		return prettyInputKeyName(InputConstants.getKey(raw));
+	}
+
+	private static InputConstants.Key unknownInputKey() {
+		return InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_UNKNOWN);
+	}
+
+	private static int extractKeyEventScanCode(net.minecraft.client.input.KeyEvent event) {
+		if (event == null) {
+			return -1;
+		}
+		for (String methodName : new String[] { "scanCode", "scancode", "scan_code" }) {
+			try {
+				java.lang.reflect.Method method = event.getClass().getMethod(methodName);
+				Object result = method.invoke(event);
+				if (result instanceof Number number) {
+					return number.intValue();
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		for (String fieldName : new String[] { "scanCode", "scancode", "scan_code" }) {
+			try {
+				java.lang.reflect.Field field = event.getClass().getDeclaredField(fieldName);
+				field.setAccessible(true);
+				Object result = field.get(event);
+				if (result instanceof Number number) {
+					return number.intValue();
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		try {
+			if (event.getClass().isRecord()) {
+				for (java.lang.reflect.RecordComponent component : event.getClass().getRecordComponents()) {
+					if (component == null) {
+						continue;
+					}
+					String name = component.getName();
+					if (!"scanCode".equalsIgnoreCase(name) && !"scancode".equalsIgnoreCase(name) && !"scan_code".equalsIgnoreCase(name)) {
+						continue;
+					}
+					java.lang.reflect.Method accessor = component.getAccessor();
+					if (accessor == null) {
+						continue;
+					}
+					Object result = accessor.invoke(event);
+					if (result instanceof Number number) {
+						return number.intValue();
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return -1;
+	}
+
+	public static PartyLinkSync getPartyLinkSync() {
+		return partyLinkSync;
+	}
+
+	public static boolean isPartyLinkEnabled() {
+		return partyLinkSync.isSessionActive();
+	}
+
+	public static boolean isPartyLinkFolder(Waypoint waypoint) {
+		return partyLinkSync.isPartyLinkFolder(waypoint);
+	}
+
+	public static boolean isPartyLinkManagedWaypoint(Waypoint waypoint) {
+		return partyLinkSync.isPartyLinkManaged(waypoint);
+	}
+
+	public static boolean isInPartyLinkFolder(Waypoint waypoint) {
+		if (waypoint == null) {
+			return false;
+		}
+		String folderId = waypointManager.getFolderIdForWaypoint(waypoint.getId());
+		if (folderId == null) {
+			return false;
+		}
+		Waypoint folder = waypointManager.getById(folderId);
+		return partyLinkSync.isPartyLinkFolder(folder);
+	}
+
+	public static void requestPartyLinkClearFromUi() {
+		partyLinkSync.requestClearFromUi(Minecraft.getInstance());
+	}
+
 	private static volatile boolean waypointsHidden;
 
 	public static boolean areWaypointsHidden() {
@@ -580,7 +838,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		LOGGER.info("wWaypoints client initializing");
 		log("wWaypointsClient.onInitializeClient", "Client initialization started", null);
 
 		if (config == null) {
@@ -687,6 +944,42 @@ public class wWaypointsClient implements ClientModInitializer {
 					)
 				)
 			);
+
+			dispatcher.register(ClientCommandManager.literal("wparty")
+				.then(ClientCommandManager.literal("start")
+					.executes(ctx -> {
+						partyLinkSync.startSession(Minecraft.getInstance());
+						return 1;
+					}))
+				.then(ClientCommandManager.literal("invite")
+					.executes(ctx -> {
+						partyLinkSync.inviteParty(Minecraft.getInstance());
+						return 1;
+					}))
+				.then(ClientCommandManager.literal("stop")
+					.executes(ctx -> {
+						partyLinkSync.stopSession(Minecraft.getInstance());
+						return 1;
+					}))
+			);
+
+			dispatcher.register(ClientCommandManager.literal("partylink")
+				.then(ClientCommandManager.literal("start")
+					.executes(ctx -> {
+						partyLinkSync.startSession(Minecraft.getInstance());
+						return 1;
+					}))
+				.then(ClientCommandManager.literal("invite")
+					.executes(ctx -> {
+						partyLinkSync.inviteParty(Minecraft.getInstance());
+						return 1;
+					}))
+				.then(ClientCommandManager.literal("stop")
+					.executes(ctx -> {
+						partyLinkSync.stopSession(Minecraft.getInstance());
+						return 1;
+					}))
+			);
 		});
 
 		WaypointWorldRenderer.register(waypointManager, () -> config);
@@ -711,24 +1004,18 @@ public class wWaypointsClient implements ClientModInitializer {
 			GLFW.GLFW_KEY_N,
 			KEY_CATEGORY
 		));
-		LOGGER.debug("Create waypoint keybind registered: N");
-		
 		openWaypointMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.open_menu",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_M,
 			KEY_CATEGORY
 		));
-		LOGGER.debug("Open menu keybind registered: M");
-
 		openWaypointSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.open_settings",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
-		LOGGER.debug("Waypoint settings keybind registered: K");
-
 		int sneakOrder = resolveVanillaSneakOrder();
 		toggleSneakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.toggle_sneak",
@@ -751,8 +1038,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
 		));
-		LOGGER.debug("Clear unlocked keybind registered: -");
-
 		signGuiPopupToggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.wwaypoints.sign_gui_popup_toggle",
 			InputConstants.Type.KEYSYM,
@@ -811,7 +1096,7 @@ public class wWaypointsClient implements ClientModInitializer {
 							quickWaypointTapResult = QuickWaypointTapResult.NONE;
 							enterQuickWaypointPaintMode(client, false, false);
 						} else {
-							quickWaypointTapResult = handleQuickWaypointTap(client, hoverPos);
+							quickWaypointTapResult = safeHandleQuickWaypointTap(client, hoverPos);
 							quickWaypointTapPerformed = true;
 							quickWaypointTapPosLong = quickWaypointHoverPosLong;
 						}
@@ -819,7 +1104,7 @@ public class wWaypointsClient implements ClientModInitializer {
 				} else {
 					tickQuickWaypointHover(client);
 					if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
-						quickWaypointTapResult = handleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
+						quickWaypointTapResult = safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
 						quickWaypointTapPerformed = true;
 						quickWaypointTapPosLong = quickWaypointHoverPosLong;
 					}
@@ -834,7 +1119,12 @@ public class wWaypointsClient implements ClientModInitializer {
 							enterQuickWaypointPaintMode(client, forceAdd, true);
 						}
 					} else {
-						tickQuickWaypointPaintSession(client);
+						try {
+							tickQuickWaypointPaintSession(client);
+						} catch (Throwable t) {
+							LOGGER.error("Quick waypoint paint tick failed", t);
+							resetQuickWaypointHoldState();
+						}
 					}
 				}
 			} else if (quickWaypointDown) {
@@ -842,26 +1132,22 @@ public class wWaypointsClient implements ClientModInitializer {
 				if (!quickWaypointHeld) {
 					// If we never got a valid hover while the key was down, fall back to the old behavior on release.
 					if (!quickWaypointTapPerformed && quickWaypointHoverValid) {
-						handleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
+						safeHandleQuickWaypointTap(client, blockPosFromLong(quickWaypointHoverPosLong));
 					}
 				} else {
-					finishQuickWaypointHoldSession(client);
+					safeFinishQuickWaypointHoldSession(client);
 				}
 				resetQuickWaypointHoldState();
 			}
 			
 			// Handle open menu keybind
 			while (openWaypointMenuKey.consumeClick()) {
-				LOGGER.debug("Open waypoint menu keybind pressed");
 				if (client.player == null || client.level == null) {
-					LOGGER.warn("Player or level is null for menu - player: {}, level: {}", client.player != null, client.level != null);
 					if (client.gui != null && client.gui.getChat() != null) {
 						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
 					}
 					continue;
 				}
-				
-				LOGGER.debug("Opening waypoint menu. Waypoint count: {}", waypointManager.getWaypoints().size());
 				try {
 					// Only treat "menu dimension override" as active when the user explicitly selects a dimension in the UI.
 					// Opening the menu normally should not put us into override mode.
@@ -885,14 +1171,12 @@ public class wWaypointsClient implements ClientModInitializer {
 						screen = new WaypointListScreen(null);
 					}
 					client.setScreen(screen);
-					LOGGER.debug("Waypoint menu screen set successfully");
 				} catch (Exception e) {
 					LOGGER.error("Exception opening screen", e);
 				}
 			}
 
 			while (openWaypointSettingsKey.consumeClick()) {
-				LOGGER.debug("Open settings keybind pressed");
 				if (client.player == null || client.level == null) {
 					if (client.gui != null && client.gui.getChat() != null) {
 						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
@@ -902,7 +1186,6 @@ public class wWaypointsClient implements ClientModInitializer {
 				try {
 					Screen parent = client.screen;
 					client.setScreen(new com.wwaypoints.client.screen.WwSettingsScreen(parent));
-					LOGGER.debug("Settings screen set successfully");
 				} catch (Exception e) {
 					LOGGER.error("Exception opening settings screen", e);
 				}
@@ -957,7 +1240,6 @@ public class wWaypointsClient implements ClientModInitializer {
 
 			// Handle clear unlocked keybind
 			while (clearUnlockedKey.consumeClick()) {
-				LOGGER.debug("Clear unlocked keybind pressed");
 				if (client.player == null || client.level == null) {
 					if (client.gui != null && client.gui.getChat() != null) {
 						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
@@ -966,28 +1248,71 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 
 				Screen prev = client.screen;
+				boolean partyLinkEnabled = partyLinkSync.isSessionActive();
+				Component title = partyLinkEnabled
+					? Component.literal("Clear Party Link waypoints?")
+					: Component.literal("Clear unlocked waypoints?");
+				Component desc = partyLinkEnabled
+					? Component.literal("Clears Party Link waypoints for all linked members.")
+					: Component.literal("This cannot be undone.");
 				client.setScreen(new ConfirmScreen(confirmed -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (confirmed) {
-						int before = waypointManager.getWaypoints().size();
-						waypointManager.clearUnlocked();
-						saveWaypoints();
-						int after = waypointManager.getWaypoints().size();
-						LOGGER.debug("Cleared unlocked waypoints. Before: {}, After: {}", before, after);
-						if (mc.gui != null && mc.gui.getChat() != null) {
-							mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
+						if (partyLinkEnabled) {
+							partyLinkSync.requestClearFromUiConfirmed(mc);
+						} else {
+							int before = waypointManager.getWaypoints().size();
+							waypointManager.clearUnlocked();
+							saveWaypoints();
+							if (mc.gui != null && mc.gui.getChat() != null) {
+								mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
+							}
 						}
 					}
 					mc.setScreen(prev);
-				}, Component.literal("Clear unlocked waypoints?"), Component.literal("This cannot be undone.")));
+				}, title, desc));
 			}
+
+			partyLinkSync.tick(client);
+			autoSavePartyLinkDebugLogs(client);
 		});
 
 		// Chat integration: clickable "X Y Z" creates waypoint locally via intercepted command
+		ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
+			partyLinkSync.onOutgoingUserChatMessage(message);
+			return true;
+		});
+
 		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
 			String raw = command != null ? command.trim() : "";
 			if (raw.startsWith("/")) {
 				raw = raw.substring(1);
+			}
+			partyLinkSync.onOutgoingUserChatMessage(raw);
+			String lowered = raw.toLowerCase(java.util.Locale.ROOT);
+			if ("wparty start".equals(lowered)) {
+				partyLinkSync.startSession(Minecraft.getInstance());
+				return false;
+			}
+			if ("partylink start".equals(lowered)) {
+				partyLinkSync.startSession(Minecraft.getInstance());
+				return false;
+			}
+			if ("wparty invite".equals(lowered)) {
+				partyLinkSync.inviteParty(Minecraft.getInstance());
+				return false;
+			}
+			if ("partylink invite".equals(lowered)) {
+				partyLinkSync.inviteParty(Minecraft.getInstance());
+				return false;
+			}
+			if ("wparty stop".equals(lowered)) {
+				partyLinkSync.stopSession(Minecraft.getInstance());
+				return false;
+			}
+			if ("partylink stop".equals(lowered)) {
+				partyLinkSync.stopSession(Minecraft.getInstance());
+				return false;
 			}
 			if (!raw.startsWith(CHAT_ADD_COMMAND)) {
 				return true;
@@ -1003,17 +1328,29 @@ public class wWaypointsClient implements ClientModInitializer {
 			return false;
 		});
 
-		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message));
-		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message));
+		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signedMessage, sender, params, timestamp) -> handleIncomingMessage(message, false));
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> handleIncomingMessage(message, overlay));
 
 		// Load/save per world
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			// Party Link is client-session scoped. Preserve its folder + members across reconnects even when the first
+			// joined dimension is not Overworld (Hoplite lobby/custom dimensions), otherwise manual Sync responders
+			// can incorrectly believe "Party Link is empty" and wipe peers.
+			com.wwaypoints.client.PartyLinkSync.PartyLinkDimensionOverlay partyOverlay = null;
+			try {
+				if (partyLinkSync != null && partyLinkSync.isSessionActive()) {
+					partyOverlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
+				}
+			} catch (Throwable t) {
+			}
+
 			String resolvedWorldId = resolveWorldId(client);
 			String legacyWorldId = resolveLegacyWorldId(client);
 			currentWorldId = resolvedWorldId;
 			currentDimensionId = resolveDimensionId(client);
 			activeDimensionId = currentDimensionId;
 			menuDimensionOverrideActive = false;
+			partyLinkSync.onWorldJoin(client);
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;
@@ -1057,19 +1394,31 @@ public class wWaypointsClient implements ClientModInitializer {
 				}
 			}
 			applyFoldedStateFromLoad(currentWorldId, currentDimensionId, loaded);
-			waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+			java.util.List<com.wwaypoints.client.Waypoint> mergedWaypoints = new java.util.ArrayList<>(loaded.waypoints());
+			java.util.Map<String, com.wwaypoints.client.TrapData> mergedTraps = new java.util.HashMap<>(loaded.trapsById());
+			java.util.Map<String, com.wwaypoints.client.ClumpData> mergedClumps = new java.util.HashMap<>(loaded.clumpsById());
+			java.util.Map<String, com.wwaypoints.client.GroupData> mergedGroups = new java.util.HashMap<>(loaded.groupsById());
+			java.util.Map<String, com.wwaypoints.client.FolderData> mergedFolders = new java.util.HashMap<>(loaded.foldersById());
+			try {
+				if (partyLinkSync != null) {
+					partyLinkSync.mergeOverlayIntoLoadedForDimensionSwap(partyOverlay, mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
+				}
+			} catch (Throwable t) {
+			}
+			waypointManager.replaceAll(mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
 			sanitizeWaypointMenuNavigationForCurrentContext();
-			LOGGER.debug("Loaded {} waypoints for world {}", loaded.waypoints().size(), currentWorldId);
 			migrateLegacyRenderThroughWallsDefaults();
 			sanitizeLoadedWaypoints();
 			WwConfig cfg = getConfig();
 			syncDeathsFolderInManager(waypointManager, cfg != null && cfg.deathWaypoints);
+			partyLinkSync.onWaypointsLoadedAfterJoin(client);
 			// Persist any on-load cleanup (e.g., removing legacy trap entries).
 			saveWaypoints();
 		});
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			saveWaypoints();
+			partyLinkSync.onWorldDisconnect();
 			clearQuickWaypointSessionCache();
 			lastPlayerDead = false;
 			lastDeathScreenOpen = false;
@@ -1082,7 +1431,6 @@ public class wWaypointsClient implements ClientModInitializer {
 			pendingDeathCreatedFromFallback = false;
 		});
 
-		LOGGER.info("wWaypoints client initialized");
 	}
 
 	private static void tickAutoSupplyDrops(Minecraft client) {
@@ -1884,9 +2232,63 @@ public class wWaypointsClient implements ClientModInitializer {
 			return;
 		}
 		sanitizeWaypointMenuNavigationForCurrentContext();
+		WaypointStorage.DimensionKey dim = WaypointStorage.DimensionKey.fromId(activeDimensionId);
+
+		// Party Link scope is effectively global for the session. If we persist it into Nether/End files,
+		// stopping Party Link in Overworld would still leave it behind in those dimension files and it would
+		// reappear when switching dimensions. So: never write Party Link folder contents into non-Overworld saves.
+		if (dim != WaypointStorage.DimensionKey.OVERWORLD && partyLinkSync != null) {
+			try {
+				PartyLinkSync.PartyLinkDimensionOverlay overlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
+				java.util.Set<String> removeIds = new java.util.HashSet<>();
+				if (overlay != null) {
+					for (com.wwaypoints.client.Waypoint wp : overlay.waypoints) {
+						if (wp != null && wp.getId() != null) {
+							removeIds.add(wp.getId());
+						}
+					}
+					removeIds.addAll(overlay.trapsById.keySet());
+					removeIds.addAll(overlay.clumpsById.keySet());
+					removeIds.addAll(overlay.groupsById.keySet());
+					removeIds.addAll(overlay.foldersById.keySet());
+				}
+				if (!removeIds.isEmpty()) {
+					java.util.List<com.wwaypoints.client.Waypoint> filteredWaypoints = new java.util.ArrayList<>();
+					for (com.wwaypoints.client.Waypoint wp : waypointManager.getInternal()) {
+						if (wp == null || wp.getId() == null || !removeIds.contains(wp.getId())) {
+							filteredWaypoints.add(wp);
+						}
+					}
+					java.util.Map<String, com.wwaypoints.client.TrapData> filteredTraps = new java.util.HashMap<>(waypointManager.getTrapsByIdInternal());
+					java.util.Map<String, com.wwaypoints.client.ClumpData> filteredClumps = new java.util.HashMap<>(waypointManager.getClumpsByIdInternal());
+					java.util.Map<String, com.wwaypoints.client.GroupData> filteredGroups = new java.util.HashMap<>(waypointManager.getGroupsByIdInternal());
+					java.util.Map<String, com.wwaypoints.client.FolderData> filteredFolders = new java.util.HashMap<>(waypointManager.getFoldersByIdInternal());
+					filteredTraps.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
+					filteredClumps.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
+					filteredGroups.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
+					filteredFolders.entrySet().removeIf(e -> e != null && removeIds.contains(e.getKey()));
+
+					WaypointStorage.save(
+						currentWorldId,
+						dim,
+						filteredWaypoints,
+						filteredTraps,
+						filteredClumps,
+						filteredGroups,
+						filteredFolders,
+						getFoldedGroupIdsForCurrentContext(),
+						getFoldedFolderIdsForCurrentContext(),
+						getWaypointMenuNavigationForCurrentContext().stack()
+					);
+					return;
+				}
+			} catch (Throwable t) {
+			}
+		}
+
 		WaypointStorage.save(
 			currentWorldId,
-			WaypointStorage.DimensionKey.fromId(activeDimensionId),
+			dim,
 			waypointManager.getInternal(),
 			waypointManager.getTrapsByIdInternal(),
 			waypointManager.getClumpsByIdInternal(),
@@ -2392,9 +2794,46 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	public static void resetConfigToDefaults() {
-		config = new WwConfig();
-		WwConfigStorage.sanitize(config);
+		config = WwConfigStorage.createDefaultConfig();
+		resetModKeyMappingsToDefaults();
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && !config.partyLinkEnabled) {
+			partyLinkSync.stopSession(mc);
+		}
+		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
+		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
 		saveConfig();
+	}
+
+	private static void resetModKeyMappingsToDefaults() {
+		Minecraft mc = Minecraft.getInstance();
+		for (KeyMapping mapping : new KeyMapping[] {
+			createWaypointKey,
+			openWaypointMenuKey,
+			openWaypointSettingsKey,
+			toggleSneakKey,
+			hideWaypointsKey,
+			clearUnlockedKey,
+			signGuiPopupToggleKey
+		}) {
+			if (mapping == null) {
+				continue;
+			}
+			try {
+				mapping.setKey(mapping.getDefaultKey());
+			} catch (Throwable ignored) {
+			}
+		}
+		try {
+			KeyMapping.resetMapping();
+		} catch (Throwable ignored) {
+		}
+		try {
+			if (mc != null && mc.options != null) {
+				mc.options.save();
+			}
+		} catch (Throwable ignored) {
+		}
 	}
 
 	/**
@@ -2580,8 +3019,19 @@ public class wWaypointsClient implements ClientModInitializer {
 	}
 
 	private static String canonicalizeDimensionId(String raw) {
-		if ("minecraft:the_nether".equals(raw)) return "minecraft:the_nether";
-		if ("minecraft:the_end".equals(raw)) return "minecraft:the_end";
+		if (raw == null || raw.isBlank()) {
+			return "minecraft:overworld";
+		}
+		String id = raw.trim().toLowerCase(java.util.Locale.ROOT);
+		if ("minecraft:the_nether".equals(id) || "minecraft:nether".equals(id) || "minecraft:game_nether".equals(id) || id.endsWith(":game_nether")) {
+			return "minecraft:the_nether";
+		}
+		if ("minecraft:the_end".equals(id) || "minecraft:end".equals(id) || "minecraft:game_end".equals(id) || id.endsWith(":game_end")) {
+			return "minecraft:the_end";
+		}
+		if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
+			return "minecraft:overworld";
+		}
 		return "minecraft:overworld";
 	}
 
@@ -2631,12 +3081,34 @@ public class wWaypointsClient implements ClientModInitializer {
 		// Persist the current active dimension before swapping.
 		saveWaypoints();
 
+		// Party Link is session-scoped and must survive Hoplite lobby/dimension swaps. Capture the Party Link folder
+		// state from the outgoing dimension and overlay it into the incoming dimension load so we never "drop to empty"
+		// and broadcast mass deletes/clears to peers.
+		PartyLinkSync.PartyLinkDimensionOverlay partyOverlay = null;
+		try {
+			if (partyLinkSync != null && partyLinkSync.isSessionActive()) {
+				partyOverlay = partyLinkSync.captureOverlayForDimensionSwap(waypointManager);
+			}
+		} catch (Throwable t) {
+		}
+
 		WaypointStorage.LoadResult loaded = WaypointStorage.load(currentWorldId, WaypointStorage.DimensionKey.fromId(canonical));
 		// Update activeDimensionId before any "current context" operations (folded state, navigation sanitization).
 		// Otherwise, we'll accidentally sanitize the wrong context against the newly loaded manager.
 		activeDimensionId = canonical;
 		applyFoldedStateFromLoad(currentWorldId, canonical, loaded);
-		waypointManager.replaceAll(loaded.waypoints(), loaded.trapsById(), loaded.clumpsById(), loaded.groupsById(), loaded.foldersById());
+		java.util.List<com.wwaypoints.client.Waypoint> mergedWaypoints = new java.util.ArrayList<>(loaded.waypoints());
+		java.util.Map<String, com.wwaypoints.client.TrapData> mergedTraps = new java.util.HashMap<>(loaded.trapsById());
+		java.util.Map<String, com.wwaypoints.client.ClumpData> mergedClumps = new java.util.HashMap<>(loaded.clumpsById());
+		java.util.Map<String, com.wwaypoints.client.GroupData> mergedGroups = new java.util.HashMap<>(loaded.groupsById());
+		java.util.Map<String, com.wwaypoints.client.FolderData> mergedFolders = new java.util.HashMap<>(loaded.foldersById());
+		try {
+			if (partyLinkSync != null) {
+				partyLinkSync.mergeOverlayIntoLoadedForDimensionSwap(partyOverlay, mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
+			}
+		} catch (Throwable t) {
+		}
+		waypointManager.replaceAll(mergedWaypoints, mergedTraps, mergedClumps, mergedGroups, mergedFolders);
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		if (migrateLegacyRenderThroughWallsDefaults()) {
 			saveWaypoints();
@@ -2763,14 +3235,31 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
-	private static boolean handleIncomingMessage(Component message) {
+	private static boolean handleIncomingMessage(Component message, boolean overlayMessage) {
 		if (message == null) {
 			return true;
 		}
+		// Game-overlay/actionbar messages are local HUD text (including Party Link progress).
+		// Never feed them into transport parsing or chat suppression.
+		if (overlayMessage) {
+			return true;
+		}
+		partyLinkSync.onIncomingChat(message);
+		WwConfig cfg = getConfig();
+		String suppressionReason = partyLinkSync.classifyPayloadChatLine(message);
+		boolean alwaysSuppress = "transport".equalsIgnoreCase(suppressionReason);
+		boolean hidePayload = alwaysSuppress
+			|| (!suppressionReason.isBlank()
+				&& (cfg == null || !cfg.partyLinkEnabled || cfg.partyLinkHidePayloads));
+		if (hidePayload) {
+			partyLinkSync.logSuppressedChatLine(message.getString(), suppressionReason);
+			return false;
+		}
+		if ((cfg == null || cfg.partyLinkHidePayloads) && !suppressionReason.isBlank()) {
+			partyLinkSync.logLeakedPartyChatLine(message.getString());
+		}
 		String plain = message.getString().trim();
 		ParsedCoords coords = findCoordsInText(plain);
-
-		WwConfig cfg = getConfig();
 		boolean autoSupply = cfg != null && cfg.hopliteEnabled && cfg.hopliteAutoSupplyDropWaypoints;
 		if (autoSupply && !plain.isBlank() && plain.toLowerCase(java.util.Locale.ROOT).contains("supply drop")) {
 			if (coords != null) {
@@ -3621,6 +4110,26 @@ public class wWaypointsClient implements ClientModInitializer {
 		finishQuickWaypointPaintSession();
 	}
 
+	private static QuickWaypointTapResult safeHandleQuickWaypointTap(Minecraft client, BlockPos pos) {
+		try {
+			return handleQuickWaypointTap(client, pos);
+		} catch (Throwable t) {
+			LOGGER.error("Quick waypoint tap failed", t);
+			if (client != null && client.gui != null && client.gui.getChat() != null) {
+				client.gui.getChat().addMessage(Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."));
+			}
+			return QuickWaypointTapResult.NONE;
+		}
+	}
+
+	private static void safeFinishQuickWaypointHoldSession(Minecraft client) {
+		try {
+			finishQuickWaypointHoldSession(client);
+		} catch (Throwable t) {
+			LOGGER.error("Quick waypoint hold session finish failed", t);
+		}
+	}
+
 	private static void enterQuickWaypointPaintMode(Minecraft client, boolean forceAddMode, boolean paintCurrentImmediately) {
 		if (client == null || client.player == null || client.level == null) {
 			return;
@@ -3923,6 +4432,69 @@ public class wWaypointsClient implements ClientModInitializer {
 		}
 	}
 
+	private static void openPartyLinkEnablePrompt() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null) {
+			return;
+		}
+		Screen parent = mc.screen;
+		mc.setScreen(new PartyLinkEnableConfirmScreen(parent, () -> {
+			WwConfig cfg = getConfig();
+			if (cfg != null && !cfg.partyLinkEnabled) {
+				cfg.partyLinkEnabled = true;
+				saveConfig();
+			}
+			partyLinkSync.startSession(Minecraft.getInstance());
+		}));
+	}
+
+	private static void autoSavePartyLinkDebugLogs(Minecraft client) {
+		if (client == null || client.player == null) {
+			return;
+		}
+		WwConfig cfg = getConfig();
+		if (cfg == null || !cfg.hopliteEnabled || !cfg.partyLinkEnabled) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (now - lastPartyLinkAutoLogAtMs < PARTY_LINK_AUTO_LOG_INTERVAL_MS) {
+			return;
+		}
+		lastPartyLinkAutoLogAtMs = now;
+		String playerTag = sanitizeDebugFilePart(client.player.getName().getString());
+		StringBuilder merged = new StringBuilder(8192);
+		merged.append("=== Runtime ===\n");
+		merged.append(partyLinkSync.buildDebugReport1() != null ? partyLinkSync.buildDebugReport1() : "");
+		merged.append("\n\n=== Snapshot ===\n");
+		merged.append(partyLinkSync.buildDebugReport2() != null ? partyLinkSync.buildDebugReport2() : "");
+		merged.append('\n');
+		writePartyLinkDebugSnapshot(client, "party-link-" + playerTag + "-latest.log", merged.toString());
+	}
+
+	private static void writePartyLinkDebugSnapshot(Minecraft client, String fileName, String body) {
+		if (fileName == null || fileName.isBlank()) {
+			return;
+		}
+		try {
+			Path gameDir = (client != null && client.gameDirectory != null)
+				? client.gameDirectory.toPath()
+				: Path.of(".");
+			Path logDir = gameDir.resolve("wWaypoints").resolve("party-link");
+			Files.createDirectories(logDir);
+			Path out = logDir.resolve(fileName);
+			Files.writeString(out, body != null ? body : "", StandardCharsets.UTF_8);
+		} catch (Exception ignored) {
+		}
+	}
+
+	private static String sanitizeDebugFilePart(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return "client";
+		}
+		String cleaned = raw.replaceAll("[^A-Za-z0-9._-]", "_");
+		return cleaned.isBlank() ? "client" : cleaned;
+	}
+
 	private static Component onOffLine(String label, boolean enabled) {
 		return Component.literal(label + ": ")
 			.append(Component.literal(enabled ? "ON" : "OFF").withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED));
@@ -3930,3 +4502,4 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	// (intentionally no "contains letters" guard; we support triples inside messages like "<player> 10 20 30")
 }
+

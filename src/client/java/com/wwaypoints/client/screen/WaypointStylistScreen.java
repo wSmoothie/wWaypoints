@@ -246,11 +246,29 @@ public final class WaypointStylistScreen extends Screen {
 			cfg.showDistance = !cfg.showDistance;
 			b.setMessage(onOffLabel("Show Distance", cfg.showDistance));
 			saveAfterChange();
+			if (this.minecraft != null) {
+				this.minecraft.setScreen(new WaypointStylistScreen(parent));
+			}
 		}).bounds(x, y, w, btnH).build();
 		addRenderableWidget(showDistance);
 		registerLeftScrollWidget(showDistance);
 		putTip(showDistance, "Shows a separate small distance box under labels (e.g. \"[5m]\", \"[1.0K]\").");
 		y += btnH + rowGap;
+
+		if (cfg.showDistance) {
+			Button alwaysShowDistance = Button.builder(onOffLabel("Always Show Distance", cfg.alwaysShowDistance), b -> {
+				cfg.alwaysShowDistance = !cfg.alwaysShowDistance;
+				b.setMessage(onOffLabel("Always Show Distance", cfg.alwaysShowDistance));
+				saveAfterChange();
+			}).bounds(x, y, w, btnH).build();
+			addRenderableWidget(alwaysShowDistance);
+			registerLeftScrollWidget(alwaysShowDistance);
+			putTip(alwaysShowDistance,
+				"ON: current behavior.",
+				"OFF: within 16 blocks, only the visual distance text fades out for a cleaner look.",
+				"Does not change the waypoint's actual Show Distance setting.");
+			y += btnH + rowGap;
+		}
 
 		AbstractSliderButton bgOpacity = new PercentSlider(x, y, w, btnH,
 			() -> cfg.labelOpacityPercent,
@@ -297,21 +315,23 @@ public final class WaypointStylistScreen extends Screen {
 		putTip(labelSize, "Scales the main label content (text/icon) inside the label box.");
 		y += btnH + rowGap;
 
-		AbstractSliderButton distanceSize = new RangedFloatSlider(x, y, w, btnH,
-			() -> cfg.distanceContentScale,
-			v -> {
-				cfg.distanceContentScale = v;
-				saveAfterChange();
-			},
-			0.50f,
-			2.25f,
-			0.05f,
-			v -> Component.literal(String.format(Locale.ROOT, "Distance Size: %.2f", v))
-		);
-		addRenderableWidget(distanceSize);
-		registerLeftScrollWidget(distanceSize);
-		putTip(distanceSize, "Scales the distance text inside the distance box.");
-		y += btnH + rowGap;
+		if (cfg.showDistance) {
+			AbstractSliderButton distanceSize = new RangedFloatSlider(x, y, w, btnH,
+				() -> cfg.distanceContentScale,
+				v -> {
+					cfg.distanceContentScale = v;
+					saveAfterChange();
+				},
+				0.50f,
+				2.25f,
+				0.05f,
+				v -> Component.literal(String.format(Locale.ROOT, "Distance Size: %.2f", v))
+			);
+			addRenderableWidget(distanceSize);
+			registerLeftScrollWidget(distanceSize);
+			putTip(distanceSize, "Scales the distance text inside the distance box.");
+			y += btnH + rowGap;
+		}
 
 		AbstractSliderButton totalScale = new RangedFloatSlider(x, y, w, btnH,
 			() -> cfg.iconScale,
@@ -488,6 +508,7 @@ public final class WaypointStylistScreen extends Screen {
 		cfg.labelIconFallbackId = defaults.labelIconFallbackId;
 		cfg.labelTextDefaultName = defaults.labelTextDefaultName;
 		cfg.showDistance = defaults.showDistance;
+		cfg.alwaysShowDistance = defaults.alwaysShowDistance;
 		cfg.labelOpacityPercent = defaults.labelOpacityPercent;
 		cfg.labelBgPad = defaults.labelBgPad;
 		cfg.labelContentScale = defaults.labelContentScale;

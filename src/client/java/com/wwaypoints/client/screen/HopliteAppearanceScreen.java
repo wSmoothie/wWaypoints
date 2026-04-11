@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,12 +79,15 @@ public final class HopliteAppearanceScreen extends Screen {
 		this.height = Math.max(1, Math.round(actualH / screenScale));
 
 		int pad = 14;
-		int rowH = 20;
+		int rowH = 21;
 		int gap = 6;
 		int sectionGap = 14;
 
 		panelW = Math.min(440, Math.max(260, this.width - 24));
-		panelH = Math.min(360, Math.max(220, this.height - 24));
+		panelH = Math.min(420, Math.max(240, this.height - 24));
+		if (kind == Kind.AUTO_PICK) {
+			panelH = Math.min(this.height - 24, panelH + 26);
+		}
 		panelX = (this.width - panelW) / 2;
 		panelY = (this.height - panelH) / 2;
 
@@ -156,8 +160,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			y = addSettingRow(y, rowH, gap, labelX, labelW, "Label type", "Only used when Display mode includes labels.", labelType, controlX, controlW);
 
 			if (ltValue == Waypoint.LabelType.ICON) {
-				String iconId = a.iconId != null && !a.iconId.isBlank() ? a.iconId : "Pick";
-				AbstractWidget iconButton = new IconPickerRowWidget(0, 0, 10, rowH, Component.literal(iconId), () -> {
+				AbstractWidget iconButton = new IconPickerRowWidget(0, 0, 10, rowH, Component.empty(), () -> {
 					if (this.minecraft == null) return;
 					this.minecraft.setScreen(new IconPickerScreen(this, id -> {
 						WwConfig.HopliteAppearance ap = appearance();
@@ -524,10 +527,15 @@ public final class HopliteAppearanceScreen extends Screen {
 		}
 
 		for (RowText row : rowTexts) {
-			String label = row.label != null ? row.label : "";
+			String label = fitRowText(row.label, row.w);
 			guiGraphics.drawString(this.font, Component.literal(label), row.x, row.y + 2, GlassyTheme.TEXT, false);
 			if (row.description != null && !row.description.isBlank()) {
-				guiGraphics.drawString(this.font, Component.literal(row.description), row.x, row.y + 12, GlassyTheme.TEXT_SUBTLE, false);
+				List<FormattedCharSequence> descriptionLines = wrapDescriptionLines(row.description, row.w);
+				int ty = row.y + 12;
+				for (FormattedCharSequence line : descriptionLines) {
+					guiGraphics.drawString(this.font, line, row.x, ty, GlassyTheme.TEXT_SUBTLE, false);
+					ty += this.font.lineHeight + 1;
+				}
 			}
 		}
 
@@ -592,6 +600,46 @@ public final class HopliteAppearanceScreen extends Screen {
 		rowTexts.add(new RowText(y, label, description, x, Math.max(0, w)));
 	}
 
+	private String fitRowText(String text, int maxWidth) {
+		if (text == null || text.isEmpty() || maxWidth <= 0) {
+			return "";
+		}
+		if (this.font.width(text) <= maxWidth) {
+			return text;
+		}
+		String ellipsis = "...";
+		int ellipsisWidth = this.font.width(ellipsis);
+		if (maxWidth <= ellipsisWidth) {
+			return this.font.plainSubstrByWidth(text, maxWidth);
+		}
+		return this.font.plainSubstrByWidth(text, maxWidth - ellipsisWidth) + ellipsis;
+	}
+
+	private List<FormattedCharSequence> wrapDescriptionLines(String text, int maxWidth) {
+		if (text == null || text.isBlank() || maxWidth <= 0) {
+			return java.util.Collections.emptyList();
+		}
+		List<FormattedCharSequence> lines = this.font.split(Component.literal(text), maxWidth);
+		if (lines.isEmpty()) {
+			return java.util.Collections.emptyList();
+		}
+		if (lines.size() <= 2) {
+			return lines;
+		}
+		return lines.subList(0, 2);
+	}
+
+	private int descriptionExtraRowHeight(String description, int maxWidth) {
+		if (description == null || description.isBlank() || maxWidth <= 0) {
+			return 0;
+		}
+		int lines = Math.min(2, this.font.split(Component.literal(description), maxWidth).size());
+		if (lines <= 1) {
+			return 0;
+		}
+		return (lines - 1) * (this.font.lineHeight + 1);
+	}
+
 	private int addSettingRow(int y, int rowH, int rowGap, int labelX, int labelW, String label, String description, net.minecraft.client.gui.components.AbstractWidget control, int controlX, int controlW) {
 		if (control != null) {
 			control.setX(controlX);
@@ -601,7 +649,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			addRenderableWidget(control);
 		}
 		addRowText(y, labelX, labelW, label, description);
-		return y + rowH + rowGap;
+		return y + rowH + rowGap + descriptionExtraRowHeight(description, labelW);
 	}
 
 	private int addToggleRow(
@@ -625,7 +673,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 		addRowText(y, labelX, labelW, label, description);
-		return y + rowH + rowGap;
+		return y + rowH + rowGap + descriptionExtraRowHeight(description, labelW);
 	}
 
 	private final class IconPickerRowWidget extends AbstractWidget {
@@ -691,8 +739,7 @@ public final class HopliteAppearanceScreen extends Screen {
 			var font = HopliteAppearanceScreen.this.font;
 			int textX = iconX + 18 + 6;
 			int textW = Math.max(0, segX - 8 - textX);
-			Component msg = getMessage();
-			String raw = msg != null ? msg.getString() : "";
+			String raw = readableIconLabel(iconId);
 			String s = raw;
 			String ellipsis = "...";
 			if (font.width(s) > textW && textW > font.width(ellipsis)) {
@@ -702,6 +749,20 @@ public final class HopliteAppearanceScreen extends Screen {
 			}
 			int color = active ? GlassyTheme.TEXT : GlassyTheme.TEXT_SUBTLE;
 			guiGraphics.drawString(font, Component.literal(s), textX, y + (h - 8) / 2, color, false);
+		}
+
+		private String readableIconLabel(String iconId) {
+			if (iconId == null || iconId.isBlank()) {
+				return "Autopick";
+			}
+			if ("wwaypoints:autopick".equalsIgnoreCase(iconId)) {
+				return "Autopick";
+			}
+			String label = WaypointIcons.displayName(iconId);
+			if (label == null || label.isBlank()) {
+				return iconId;
+			}
+			return label;
 		}
 
 		@Override

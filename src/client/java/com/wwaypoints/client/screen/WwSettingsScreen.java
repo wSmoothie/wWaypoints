@@ -9,6 +9,7 @@ import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import com.wwaypoints.wWaypointsClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -43,9 +44,11 @@ import java.awt.Frame;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
@@ -55,9 +58,11 @@ public class WwSettingsScreen extends Screen {
 	private static final int ACCENT_DIM = GlassyTheme.ACCENT_DIM;
 	private static final int TEXT_MUTED = GlassyTheme.TEXT_MUTED;
 	private static final int TEXT_SUBTLE = GlassyTheme.TEXT_SUBTLE;
+	private static final long TOGGLE_REFRESH_DELAY_MS = 140L;
 
 	private enum Page {
 		GENERAL("General"),
+		KEYBINDS("Keybinds"),
 		WAYPOINTS_LABEL_STYLIST("Label stylist"),
 		DEFAULTS("Defaults"),
 		DEFAULTS_SINGLE("Single"),
@@ -76,10 +81,14 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private record Header(int y, String text) {}
+	private record Header(int y, String text, Page targetPage, int color) {}
 	private record SidebarEntry(Page page, int indentLevel) {}
 	private record SidebarRow(Page page, int x, int y, int w, int h, int indentLevel) {}
-	private record RowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {}
+	private record RowText(int y, String label, String description, String meta, int boxHeight, int x, int w, int labelColor, int descColor, Runnable action) {}
+	private record SearchEntry(Page page, String section, String label, String description, int ordinal) {}
+	private record SearchResult(SearchEntry entry, int score) {}
+	private record SearchJumpTarget(Page page, String section, String label, int x, int y, int w, int h) {}
+	private record RowActionTarget(int x, int y, int w, int h, Runnable action) {}
 
 	private static final class TemplatesContextAction {
 		private final String label;
@@ -96,6 +105,7 @@ public class WwSettingsScreen extends Screen {
 	private static List<SidebarEntry> sidebarEntries() {
 		return List.of(
 			new SidebarEntry(Page.GENERAL, 0),
+			new SidebarEntry(Page.KEYBINDS, 0),
 			new SidebarEntry(Page.WAYPOINTS_LABEL_STYLIST, 0),
 			new SidebarEntry(Page.DEFAULTS, 0),
 			new SidebarEntry(Page.DEFAULTS_SINGLE, 1),
@@ -122,6 +132,11 @@ public class WwSettingsScreen extends Screen {
 	private final List<RowText> stylistRowTexts = new ArrayList<>();
 	private final List<AbstractWidget> fixedWidgets = new ArrayList<>();
 	private final List<SidebarRow> sidebarRows = new ArrayList<>();
+	private final Map<KeyMapping, GlassyButton> keybindButtons = new IdentityHashMap<>();
+	private final List<SearchEntry> searchEntries = new ArrayList<>();
+	private final List<SearchJumpTarget> searchJumpTargets = new ArrayList<>();
+	private final List<RowActionTarget> rowActionTargets = new ArrayList<>();
+	private final Set<String> activeSearchResultKeys = new LinkedHashSet<>();
 	private List<Component> floatingTooltip;
 
 	private static boolean isShiftDown() {
@@ -160,6 +175,32 @@ public class WwSettingsScreen extends Screen {
 	private Page lastPage = Page.GENERAL;
 	private AbstractWidget fixedResetButton;
 	private AbstractWidget fixedDoneButton;
+	private long deferredRefreshAtMs;
+	private KeyMapping editingKeyMapping;
+	private Page editingKeybindPage;
+	private EditBox settingsSearchBox;
+	private String settingsSearchQuery = "";
+	private int savedContentScrollBeforeSearch;
+	private List<SearchResult> cachedSearchResults = List.of();
+	private boolean searchFilterMode;
+	private boolean searchRowTextAllowed;
+	private boolean searchIndexingMode;
+	private Page searchIndexPage;
+	private String searchIndexSection;
+	private Page searchBuildPage;
+	private boolean searchBuildPageHeaderAdded;
+	private String pendingSearchSectionHeader;
+	private String currentSectionHeader;
+	private Page jumpHighlightPage;
+	private String jumpHighlightSection;
+	private String jumpHighlightLabel;
+	private long jumpHighlightUntilMs;
+	private int jumpHighlightBaseX = -1;
+	private int jumpHighlightBaseY = -1;
+	private int jumpHighlightW;
+	private int jumpHighlightH;
+	private static long handCursorHandle;
+	private static long arrowCursorHandle;
 
 	private enum DefaultsKind {
 		SINGLE,
@@ -204,6 +245,12 @@ public class WwSettingsScreen extends Screen {
 	private int stylistRightY;
 	private int stylistRightW;
 	private int stylistRightH;
+	private boolean stylistCompactRows;
+	private int stylistRowGap;
+	private int stylistRowLabelX;
+	private int stylistRowLabelW;
+	private int stylistRowControlX;
+	private int stylistRowControlW;
 
 	private int stylistHsvSquareX;
 	private int stylistHsvSquareY;
@@ -247,13 +294,20 @@ public class WwSettingsScreen extends Screen {
 		rowTexts.clear();
 		stylistRowTexts.clear();
 		fixedWidgets.clear();
+		keybindButtons.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
 		sidebarRows.clear();
+		searchJumpTargets.clear();
+		rowActionTargets.clear();
 		stylistLeftScrollWidgets.clear();
 		stylistLeftScrollBaseYByWidget.clear();
 		stylistLeftScrollDesiredVisible.clear();
 		stylistLeftScrollDesiredActive.clear();
+		searchEntries.clear();
+		settingsSearchBox = null;
+		jumpHighlightBaseX = -1;
+		jumpHighlightBaseY = -1;
 
 		Minecraft mc = this.minecraft != null ? this.minecraft : Minecraft.getInstance();
 		screenScale = WwUiScale.menuScaleFactor(mc, wWaypointsClient.getConfig());
@@ -284,6 +338,23 @@ public class WwSettingsScreen extends Screen {
 		int bottomGap = Math.max(8, Math.round(10 * ui));
 		int fixedY = this.height - bottomMargin - bottomBtnH;
 		contentBottom = fixedY - Math.max(8, Math.round(10 * ui));
+		contentTop = panelTop + 2 + headerHeight + headerGap;
+		searchEntries.addAll(buildSettingsSearchIndexSnapshot(contentTop, btnH, rowGap));
+
+		int searchW = Math.min(360, Math.max(220, Math.round(panelWidth * 0.38f)));
+		int searchX = panelLeft + 14;
+		int searchY = panelTop - 1;
+
+		settingsSearchBox = new OffsetEditBox(this.font, searchX, searchY, searchW, 16, Component.literal("Settings search"), 2);
+		settingsSearchBox.setMaxLength(80);
+		settingsSearchBox.setValue(settingsSearchQuery != null ? settingsSearchQuery : "");
+		settingsSearchBox.setHint(Component.literal("Search settings..."));
+		settingsSearchBox.setBordered(false);
+		settingsSearchBox.setTextColor(GlassyTheme.TEXT);
+		settingsSearchBox.setTextColorUneditable(TEXT_SUBTLE);
+		settingsSearchBox.setResponder(this::onSearchQueryChanged);
+		addRenderableWidget(settingsSearchBox);
+		fixedWidgets.add(settingsSearchBox);
 
 		int sidebarTop = panelTop + 2;
 		int sidebarRowH = 18;
@@ -300,7 +371,6 @@ public class WwSettingsScreen extends Screen {
 			sy += sidebarRowH + 2;
 		}
 
-		contentTop = panelTop + 2 + headerHeight + headerGap;
 		buildPageContent(contentTop, btnH, rowGap);
 
 		GlassyButton resetButton = new GlassyButton(panelLeft, fixedY, 140, bottomBtnH, Component.literal("Reset Page"), () -> {
@@ -347,9 +417,18 @@ public class WwSettingsScreen extends Screen {
 		fixedDoneButton = doneButton;
 		fixedWidgets.add(doneButton);
 
+		if (isSearchActive() && settingsSearchBox != null) {
+			settingsSearchBox.setFocused(true);
+			settingsSearchBox.setCursorPosition(settingsSearchBox.getValue().length());
+			settingsSearchBox.setHighlightPos(settingsSearchBox.getCursorPosition());
+		}
+
 		captureContentBaseY();
 		recomputeContentScrollBounds();
-		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+		if (!isSearchActive() && jumpHighlightUntilMs > System.currentTimeMillis() && jumpHighlightBaseY >= 0) {
+			contentScroll = Mth.clamp(jumpHighlightBaseY - contentTop - 12, 0, contentMaxScroll);
+		}
+		if (!isSearchActive() && (page == Page.WAYPOINTS_LABEL_STYLIST || page == Page.TEMPLATES)) {
 			contentScroll = 0;
 			contentMaxScroll = 0;
 		}
@@ -386,11 +465,12 @@ public class WwSettingsScreen extends Screen {
 
 		// Sidebar header
 		guiGraphics.drawCenteredString(this.font, Component.literal("wWaypoints"), sidebarLeft + sidebarWidth / 2, panelTop + 2, GlassyTheme.TEXT);
+		renderSearchBoxChrome(guiGraphics);
 
 		// Sidebar rows
 		for (SidebarRow row : sidebarRows) {
 			boolean hovered = mx >= row.x && mx <= (row.x + row.w) && my >= row.y && my <= (row.y + row.h);
-			boolean selected = row.page == page;
+			boolean selected = !isSearchActive() && row.page == page;
 			if (selected) {
 				guiGraphics.fill(row.x, row.y, row.x + row.w, row.y + row.h, GlassyTheme.ROW_SELECTED_BG);
 				guiGraphics.fill(row.x, row.y, row.x + 2, row.y + row.h, GlassyTheme.ROW_SELECTED_STRIP);
@@ -416,7 +496,7 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		guiGraphics.enableScissor(scFloor(panelX0), scFloor(contentTop), scCeil(panelX1), scCeil(contentBottom));
-		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST) {
 			renderWaypointLabelStylistPanels(guiGraphics, mx, my);
 
 			int leftClipX0 = stylistLeftX - 6;
@@ -448,6 +528,7 @@ public class WwSettingsScreen extends Screen {
 					}
 				}
 			}
+			renderJumpHighlight(guiGraphics);
 		}
 		guiGraphics.disableScissor();
 
@@ -456,7 +537,10 @@ public class WwSettingsScreen extends Screen {
 			if (yy < contentTop || yy > contentBottom) {
 				continue;
 			}
-			guiGraphics.drawString(this.font, Component.literal(header.text), panelLeft + 14, yy, ACCENT, false);
+			Component text = header.targetPage() != null
+				? Component.literal(header.text).withStyle(ChatFormatting.UNDERLINE)
+				: Component.literal(header.text);
+			guiGraphics.drawString(this.font, text, panelLeft + 14, yy, header.color(), false);
 		}
 
 		if (statusMessage != null && System.currentTimeMillis() < statusMessageUntilMs) {
@@ -464,6 +548,7 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		renderFocusOutlines(guiGraphics, mx, my);
+		updatePointerCursor(mx, my);
 
 		GlassyDropdown.renderGlobalMenu(guiGraphics, mx, my);
 		guiGraphics.pose().popMatrix();
@@ -476,11 +561,16 @@ public class WwSettingsScreen extends Screen {
 		if (event == null) return false;
 		net.minecraft.client.input.MouseButtonEvent scaled = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
 
+		if (editingKeyMapping != null) {
+			completeKeybindCapture(InputConstants.Type.MOUSE.getOrCreate(scaled.button()));
+			return true;
+		}
+
 		if (GlassyDropdown.handleGlobalClick(scaled)) {
 			return true;
 		}
 
-		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			WwConfig cfg = wWaypointsClient.getConfig();
 			boolean colorEditable = cfg != null && cfg.colorLabels;
 			if (stylistHitSv(scaled.x(), scaled.y())) {
@@ -502,13 +592,31 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		if (scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			RowActionTarget rowActionTarget = findRowActionTargetAt((int) scaled.x(), (int) scaled.y());
+			if (rowActionTarget != null && rowActionTarget.action() != null) {
+				cancelKeybindCapture(false);
+				rowActionTarget.action().run();
+				return true;
+			}
+			SearchJumpTarget searchTarget = findSearchJumpTargetAt((int) scaled.x(), (int) scaled.y());
+			if (searchTarget != null) {
+				cancelKeybindCapture(false);
+				openSearchResult(new SearchEntry(searchTarget.page(), searchTarget.section(), searchTarget.label(), "", 0));
+				return true;
+			}
+			Header headerLink = findClickableHeaderAt((int) scaled.x(), (int) scaled.y());
+			if (headerLink != null && headerLink.targetPage() != null) {
+				cancelKeybindCapture(false);
+				clearSearchAndOpenPage(headerLink.targetPage());
+				return true;
+			}
 			for (SidebarRow row : sidebarRows) {
 				if (scaled.x() >= row.x && scaled.x() <= (row.x + row.w) && scaled.y() >= row.y && scaled.y() <= (row.y + row.h)) {
 					GlassyDropdown.closeAnyMenu();
 					closeTemplatesContextMenu();
-					if (page != row.page) {
-						page = row.page;
-						init();
+					cancelKeybindCapture(false);
+					if (isSearchActive() || page != row.page) {
+						clearSearchAndOpenPage(row.page);
 					}
 					return true;
 				}
@@ -566,7 +674,7 @@ public class WwSettingsScreen extends Screen {
 			templatesDragActive = false;
 			templatesDragMoved = false;
 		}
-		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			stylistHsvDragSv = false;
 			stylistHsvDragHue = false;
 		}
@@ -591,7 +699,7 @@ public class WwSettingsScreen extends Screen {
 				maybeAutoScrollTemplatesForDrag(scaled.y());
 			}
 		}
-		if (page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST && scaled.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			WwConfig cfg = wWaypointsClient.getConfig();
 			boolean colorEditable = cfg != null && cfg.colorLabels;
 			if (!colorEditable && (stylistHsvDragSv || stylistHsvDragHue)) {
@@ -618,7 +726,7 @@ public class WwSettingsScreen extends Screen {
 		if (GlassyDropdown.handleGlobalScroll(mx, my, deltaY)) {
 			return true;
 		}
-		if (page == Page.WAYPOINTS_LABEL_STYLIST && isMouseOverStylistLeftPanel(mx, my)) {
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST && isMouseOverStylistLeftPanel(mx, my)) {
 			int viewportH = stylistLeftScrollBottom - stylistLeftScrollTop;
 			int contentH = Math.max(0, stylistLeftScrollContentBottom - stylistLeftScrollTop);
 			double maxScroll = Math.max(0.0, contentH - viewportH);
@@ -626,11 +734,16 @@ public class WwSettingsScreen extends Screen {
 			updateStylistLeftScrollPositions();
 			return true;
 		}
-		if (page == Page.TEMPLATES && isMouseOverTemplatesList(mx, my) && templates.size() > templatesVisibleRows) {
-			closeTemplatesContextMenu();
-			int maxRow = Math.max(0, templates.size() - templatesVisibleRows);
-			templatesScrollRow = Mth.clamp(templatesScrollRow - (int) Math.signum(deltaY), 0, maxRow);
-			return true;
+		if (!isSearchActive() && page == Page.TEMPLATES) {
+			boolean overTemplatesContent = mx >= panelLeft && mx <= panelRight && my >= contentTop && my <= contentBottom;
+			if (overTemplatesContent) {
+				closeTemplatesContextMenu();
+				if (templates.size() > templatesVisibleRows) {
+					int maxRow = Math.max(0, templates.size() - templatesVisibleRows);
+					templatesScrollRow = Mth.clamp(templatesScrollRow - (int) Math.signum(deltaY), 0, maxRow);
+				}
+				return true;
+			}
 		}
 		if (contentMaxScroll > 0) {
 			int step = 12;
@@ -643,6 +756,18 @@ public class WwSettingsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (editingKeyMapping != null) {
+			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+				completeKeybindCapture(null);
+				return true;
+			}
+			InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
+			if (key != null) {
+				completeKeybindCapture(key);
+				return true;
+			}
+			return true;
+		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE && templatesContextMenuOpen) {
 			closeTemplatesContextMenu();
 			return true;
@@ -651,14 +776,57 @@ public class WwSettingsScreen extends Screen {
 			GlassyDropdown.closeAnyMenu();
 			return true;
 		}
+		if (isSearchActive() && event != null && event.key() == GLFW.GLFW_KEY_ENTER && !cachedSearchResults.isEmpty()) {
+			openSearchResult(cachedSearchResults.get(0).entry());
+			return true;
+		}
 		return super.keyPressed(event);
+	}
+
+	@Override
+	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (editingKeyMapping != null) {
+			InputConstants.Key key = wWaypointsClient.resolveInputKey(event);
+			if (key != null) {
+				completeKeybindCapture(key);
+				return true;
+			}
+			return true;
+		}
+		return super.keyReleased(event);
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
-		if (page == Page.WAYPOINTS_LABEL_STYLIST) {
+		if (deferredRefreshAtMs > 0L && System.currentTimeMillis() >= deferredRefreshAtMs) {
+			deferredRefreshAtMs = 0L;
+			init();
+			return;
+		}
+		if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST) {
 			stylistMaybeSavePreviewColor(false);
+		}
+	}
+
+	private static final class OffsetEditBox extends EditBox {
+		private final int textYOffset;
+
+		private OffsetEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message, int textYOffset) {
+			super(font, x, y, width, height, message);
+			this.textYOffset = textYOffset;
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+			if (guiGraphics == null || textYOffset == 0) {
+				super.renderWidget(guiGraphics, mouseX, mouseY, delta);
+				return;
+			}
+			guiGraphics.pose().pushMatrix();
+			guiGraphics.pose().translate(0.0f, (float) textYOffset);
+			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
+			guiGraphics.pose().popMatrix();
 		}
 	}
 
@@ -668,13 +836,500 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private void closeScreen() {
+		resetPointerCursor();
 		if (this.minecraft != null) {
 			this.minecraft.setScreen(parent);
 		}
 	}
 
+	private static String normalizedSearchQuery(String query) {
+		if (query == null) {
+			return "";
+		}
+		return query.trim().toLowerCase(Locale.ROOT);
+	}
+
+	private static String normalizedSearchText(String value) {
+		if (value == null) {
+			return "";
+		}
+		String lower = value.toLowerCase(Locale.ROOT);
+		StringBuilder sb = new StringBuilder(lower.length());
+		boolean lastSpace = true;
+		for (int i = 0; i < lower.length(); i++) {
+			char c = lower.charAt(i);
+			if (Character.isLetterOrDigit(c)) {
+				sb.append(c);
+				lastSpace = false;
+			} else if (!lastSpace) {
+				sb.append(' ');
+				lastSpace = true;
+			}
+		}
+		return sb.toString().trim();
+	}
+
+	private boolean isSearchActive() {
+		return !normalizedSearchQuery(settingsSearchQuery).isEmpty();
+	}
+
+	private static String normalizedSettingKey(Page page, String section, String label) {
+		return normalizedSearchText((page != null ? page.label : "") + " " + (section != null ? section : "") + " " + (label != null ? label : ""));
+	}
+
+	private boolean matchesSearchRow(String label, String description) {
+		if (!searchFilterMode || !isSearchActive()) {
+			return true;
+		}
+		if (!activeSearchResultKeys.isEmpty()) {
+			return activeSearchResultKeys.contains(normalizedSettingKey(searchBuildPage, currentSectionHeader, label));
+		}
+		SearchEntry entry = new SearchEntry(searchBuildPage, currentSectionHeader, label, description, 0);
+		String normalizedQuery = normalizedSearchText(settingsSearchQuery);
+		if (normalizedQuery.isEmpty()) {
+			return true;
+		}
+		return searchScore(entry, normalizedQuery, normalizedQuery.split("\\s+")) > Integer.MIN_VALUE;
+	}
+
+	private int flushSearchHeaders(int y) {
+		if (!searchFilterMode || searchBuildPage == null) {
+			return y;
+		}
+		searchBuildPageHeaderAdded = true;
+		pendingSearchSectionHeader = null;
+		return y;
+	}
+
+	private String currentSearchMetaLine() {
+		if (!searchFilterMode || page == null) {
+			return null;
+		}
+		String pageLabel = page.label;
+		String section = currentSectionHeader;
+		if (section == null || section.isBlank() || section.equalsIgnoreCase(pageLabel)) {
+			return pageLabel;
+		}
+		return pageLabel + " / " + section;
+	}
+
+	private int searchMetaLineHeight(String meta, int width) {
+		if (meta == null || meta.isBlank() || this.font == null) {
+			return 0;
+		}
+		int w = Math.max(1, width);
+		int lineH = this.font.lineHeight;
+		int lineGap = 1;
+		List<FormattedCharSequence> metaLines = this.font.split(Component.literal(meta), w);
+		int metaCount = Math.max(1, metaLines.size());
+		return metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
+	}
+
+	private int searchTitleOffset(String meta, int width) {
+		return 2 + searchMetaLineHeight(meta, width);
+	}
+
+	private int searchResultExtraGap() {
+		return searchFilterMode ? 8 : 0;
+	}
+
+	private int resultCardX() {
+		return panelLeft + 8;
+	}
+
+	private int resultCardW() {
+		return Math.max(1, panelRight - panelLeft - 16);
+	}
+
+	private boolean matchesJumpHighlight(String label) {
+		if (jumpHighlightUntilMs <= 0L || System.currentTimeMillis() > jumpHighlightUntilMs) {
+			return false;
+		}
+		return page == jumpHighlightPage
+			&& normalizedSettingKey(page, currentSectionHeader, label).equals(normalizedSettingKey(jumpHighlightPage, jumpHighlightSection, jumpHighlightLabel));
+	}
+
+	private void onSearchQueryChanged(String query) {
+		String next = query != null ? query : "";
+		if (next.equals(settingsSearchQuery)) {
+			return;
+		}
+		boolean wasActive = isSearchActive();
+		boolean wasFocused = settingsSearchBox != null && settingsSearchBox.isFocused();
+		settingsSearchQuery = next;
+		boolean nowActive = isSearchActive();
+		if (!wasActive && nowActive) {
+			savedContentScrollBeforeSearch = contentScroll;
+			contentScroll = 0;
+		} else if (wasActive && nowActive) {
+			contentScroll = 0;
+		} else if (wasActive) {
+			contentScroll = savedContentScrollBeforeSearch;
+		}
+		init();
+		if (wasFocused && settingsSearchBox != null) {
+			settingsSearchBox.setFocused(true);
+			settingsSearchBox.setCursorPosition(settingsSearchBox.getValue().length());
+			settingsSearchBox.setHighlightPos(settingsSearchBox.getCursorPosition());
+		}
+	}
+
+	private void recordSearchEntry(String label, String description) {
+		if (!searchIndexingMode || searchIndexPage == null) {
+			return;
+		}
+		String cleanLabel = label != null ? label.trim() : "";
+		String cleanDescription = description != null ? description.trim() : "";
+		if (cleanLabel.isEmpty() && cleanDescription.isEmpty()) {
+			return;
+		}
+		searchEntries.add(new SearchEntry(searchIndexPage, searchIndexSection, cleanLabel, cleanDescription, searchEntries.size()));
+	}
+
+	private List<SearchEntry> buildSettingsSearchIndexSnapshot(int startY, int btnH, int rowGap) {
+		Page previousPage = this.page;
+		boolean previousIndexingMode = this.searchIndexingMode;
+		Page previousIndexPage = this.searchIndexPage;
+		String previousIndexSection = this.searchIndexSection;
+		this.searchIndexingMode = true;
+		for (SidebarEntry entry : sidebarEntries()) {
+			this.page = entry.page;
+			this.searchIndexPage = entry.page;
+			this.searchIndexSection = entry.page.label;
+			currentSectionHeader = entry.page.label;
+			buildPageRows(startY, btnH, rowGap);
+		}
+		List<SearchEntry> snapshot = List.copyOf(this.searchEntries);
+		this.searchEntries.clear();
+		this.searchIndexingMode = previousIndexingMode;
+		this.searchIndexPage = previousIndexPage;
+		this.searchIndexSection = previousIndexSection;
+		this.page = previousPage;
+		this.clearWidgets();
+		tooltips.clear();
+		floatingTooltip = null;
+		headers.clear();
+		rowTexts.clear();
+		stylistRowTexts.clear();
+		fixedWidgets.clear();
+		keybindButtons.clear();
+		contentBaseY.clear();
+		contentBaseActive.clear();
+		sidebarRows.clear();
+		searchJumpTargets.clear();
+		rowActionTargets.clear();
+		stylistLeftScrollWidgets.clear();
+		stylistLeftScrollBaseYByWidget.clear();
+		stylistLeftScrollDesiredVisible.clear();
+		stylistLeftScrollDesiredActive.clear();
+		return snapshot;
+	}
+
+	private int searchScore(SearchEntry entry, String normalizedQuery, String[] tokens) {
+		if (entry == null) {
+			return Integer.MIN_VALUE;
+		}
+		String label = normalizedSearchText(entry.label());
+		String description = normalizedSearchText(entry.description());
+		String section = normalizedSearchText(entry.section());
+		String pageName = entry.page() != null ? normalizedSearchText(entry.page().label) : "";
+		String whole = (label + " " + section + " " + pageName + " " + description).trim();
+		if (whole.isEmpty()) {
+			return Integer.MIN_VALUE;
+		}
+
+		int score = 0;
+		if (!normalizedQuery.isEmpty()) {
+			if (label.equals(normalizedQuery)) score += 1200;
+			else if (label.startsWith(normalizedQuery)) score += 800;
+			else if (label.contains(normalizedQuery)) score += 600;
+			else if (whole.contains(normalizedQuery)) score += 250;
+		}
+
+		int matchedTokens = 0;
+		for (String token : tokens) {
+			if (token == null || token.isBlank()) {
+				continue;
+			}
+			boolean matched = false;
+			if (label.equals(token)) {
+				score += 420;
+				matched = true;
+			} else if (label.startsWith(token)) {
+				score += 260;
+				matched = true;
+			} else if (label.contains(token)) {
+				score += 180;
+				matched = true;
+			}
+			if (section.contains(token)) {
+				score += 90;
+				matched = true;
+			}
+			if (pageName.contains(token)) {
+				score += 90;
+				matched = true;
+			}
+			if (description.contains(token)) {
+				score += 70;
+				matched = true;
+			}
+			if (!matched) {
+				return Integer.MIN_VALUE;
+			}
+			matchedTokens++;
+		}
+
+		if (matchedTokens == 0 && !normalizedQuery.isEmpty()) {
+			return Integer.MIN_VALUE;
+		}
+		score -= entry.ordinal();
+		return score;
+	}
+
+	private List<SearchResult> currentSearchResults() {
+		String normalizedQuery = normalizedSearchText(settingsSearchQuery);
+		if (normalizedQuery.isEmpty()) {
+			cachedSearchResults = List.of();
+			return cachedSearchResults;
+		}
+		String[] tokens = normalizedQuery.split("\\s+");
+		List<SearchResult> results = new ArrayList<>();
+		for (SearchEntry entry : searchEntries) {
+			int score = searchScore(entry, normalizedQuery, tokens);
+			if (score > Integer.MIN_VALUE) {
+				results.add(new SearchResult(entry, score));
+			}
+		}
+		results.sort(
+			Comparator.comparingInt(SearchResult::score).reversed()
+				.thenComparing(r -> r.entry().label(), String.CASE_INSENSITIVE_ORDER)
+				.thenComparingInt(r -> r.entry().ordinal())
+		);
+		cachedSearchResults = List.copyOf(results);
+		return cachedSearchResults;
+	}
+
+	private void openSearchResult(SearchEntry entry) {
+		if (entry == null || entry.page() == null) {
+			return;
+		}
+		page = entry.page();
+		jumpHighlightPage = entry.page();
+		jumpHighlightSection = entry.section();
+		jumpHighlightLabel = entry.label();
+		jumpHighlightUntilMs = System.currentTimeMillis() + 1000L;
+		settingsSearchQuery = "";
+		contentScroll = 0;
+		init();
+	}
+
+	private void clearSearchAndOpenPage(Page targetPage) {
+		if (targetPage == null) {
+			return;
+		}
+		settingsSearchQuery = "";
+		searchJumpTargets.clear();
+		activeSearchResultKeys.clear();
+		cachedSearchResults = List.of();
+		contentScroll = 0;
+		page = targetPage;
+		init();
+	}
+
+	private SearchJumpTarget findSearchJumpTargetAt(int mouseX, int mouseY) {
+		for (SearchJumpTarget target : searchJumpTargets) {
+			int yy = target.y() - contentScroll;
+			if (yy + target.h() < contentTop || yy > contentBottom) {
+				continue;
+			}
+			if (mouseX >= target.x() && mouseX <= target.x() + target.w() && mouseY >= yy && mouseY <= yy + target.h()) {
+				return target;
+			}
+		}
+		return null;
+	}
+
+	private SearchJumpTarget findSearchJumpTargetForRow(RowText row) {
+		if (row == null) {
+			return null;
+		}
+		for (SearchJumpTarget target : searchJumpTargets) {
+			if (target.page() == page
+				&& target.x() == row.x
+				&& target.label().equals(row.label)
+				&& target.y() >= row.y
+				&& target.y() <= row.y + Math.max(1, row.boxHeight)) {
+				return target;
+			}
+		}
+		return null;
+	}
+
+	private void renderJumpHighlight(GuiGraphics guiGraphics) {
+		if (jumpHighlightUntilMs <= 0L || jumpHighlightBaseX < 0 || jumpHighlightBaseY < 0) {
+			return;
+		}
+		long remaining = jumpHighlightUntilMs - System.currentTimeMillis();
+		if (remaining <= 0L) {
+			jumpHighlightUntilMs = 0L;
+			jumpHighlightBaseX = -1;
+			jumpHighlightBaseY = -1;
+			return;
+		}
+		int y = jumpHighlightBaseY - contentScroll;
+		if (y + jumpHighlightH < contentTop || y > contentBottom) {
+			return;
+		}
+		float t = Mth.clamp(remaining / 1000.0f, 0.0f, 1.0f);
+		int alpha = Mth.clamp(Math.round(255.0f * t), 0, 255);
+		renderThickOutline(guiGraphics, jumpHighlightBaseX, y, jumpHighlightW, jumpHighlightH, (alpha << 24) | 0xFFFFFF, 2);
+	}
+
+	private void renderSearchBoxChrome(GuiGraphics guiGraphics) {
+		if (settingsSearchBox == null) {
+			return;
+		}
+		int x = settingsSearchBox.getX() - 4;
+		int y = panelTop - 4;
+		int w = settingsSearchBox.getWidth() + 8;
+		int h = 20;
+		boolean active = settingsSearchBox.isFocused() || isSearchActive();
+		int bg = active ? 0x6A1B1F26 : 0x5014171C;
+		int border = active ? 0x704C9AFF : GlassyTheme.PANEL_BORDER;
+		guiGraphics.fill(x, y, x + w, y + h, bg);
+		guiGraphics.renderOutline(x, y, w, h, border);
+		guiGraphics.hLine(x + 1, x + w - 2, y + 1, 0x14FFFFFF);
+	}
+
+	private void scheduleDeferredRefresh() {
+		deferredRefreshAtMs = System.currentTimeMillis() + TOGGLE_REFRESH_DELAY_MS;
+	}
+
+	private void beginKeybindCapture(KeyMapping mapping) {
+		if (mapping == null) {
+			return;
+		}
+		KeyMapping previous = editingKeyMapping;
+		this.setFocused(null);
+		if (settingsSearchBox != null) {
+			settingsSearchBox.setFocused(false);
+		}
+		editingKeyMapping = mapping;
+		editingKeybindPage = page;
+		updateKeybindButton(previous);
+		updateKeybindButton(mapping);
+	}
+
+	private void cancelKeybindCapture(boolean refreshButton) {
+		KeyMapping previous = editingKeyMapping;
+		editingKeyMapping = null;
+		editingKeybindPage = null;
+		if (refreshButton) {
+			updateKeybindButton(previous);
+		}
+	}
+
+	private void completeKeybindCapture(InputConstants.Key key) {
+		KeyMapping mapping = editingKeyMapping;
+		if (mapping == null) {
+			return;
+		}
+		wWaypointsClient.rebindKeyMapping(mapping, key);
+		cancelKeybindCapture(true);
+	}
+
+	private void updateKeybindButton(KeyMapping mapping) {
+		if (mapping == null) {
+			return;
+		}
+		GlassyButton button = keybindButtons.get(mapping);
+		if (button != null) {
+			button.setMessage(keybindButtonLabel(mapping));
+		}
+	}
+
+	private Component keybindButtonLabel(KeyMapping mapping) {
+		if (mapping != null && mapping == editingKeyMapping) {
+			return Component.literal("> Press key <");
+		}
+		return wWaypointsClient.getKeybindDisplayLabel(mapping);
+	}
+
+	private Header findClickableHeaderAt(int mouseX, int mouseY) {
+		for (Header header : headers) {
+			if (header.targetPage() == null) {
+				continue;
+			}
+			int yy = header.y - contentScroll;
+			if (yy < contentTop || yy > contentBottom) {
+				continue;
+			}
+			int x = panelLeft + 14;
+			int w = this.font.width(header.text());
+			int h = this.font.lineHeight;
+			if (mouseX >= x && mouseX <= x + w && mouseY >= yy && mouseY <= yy + h) {
+				return header;
+			}
+		}
+		return null;
+	}
+
+	private RowActionTarget findRowActionTargetAt(int mouseX, int mouseY) {
+		for (RowActionTarget target : rowActionTargets) {
+			int yy = target.y() - contentScroll;
+			if (yy + target.h() < contentTop || yy > contentBottom) {
+				continue;
+			}
+			if (mouseX >= target.x() && mouseX <= target.x() + target.w() && mouseY >= yy && mouseY <= yy + target.h()) {
+				return target;
+			}
+		}
+		return null;
+	}
+
+	private void updatePointerCursor(int mouseX, int mouseY) {
+		if (this.minecraft == null || this.minecraft.getWindow() == null) {
+			return;
+		}
+		long windowHandle = this.minecraft.getWindow().handle();
+		boolean useHand = findClickableHeaderAt(mouseX, mouseY) != null
+			|| findSearchJumpTargetAt(mouseX, mouseY) != null
+			|| findRowActionTargetAt(mouseX, mouseY) != null;
+		if (useHand) {
+			if (handCursorHandle == 0L) {
+				handCursorHandle = GLFW.glfwCreateStandardCursor(GLFW.GLFW_HAND_CURSOR);
+			}
+			if (handCursorHandle != 0L) {
+				GLFW.glfwSetCursor(windowHandle, handCursorHandle);
+			}
+			return;
+		}
+		resetPointerCursor();
+	}
+
+	private void resetPointerCursor() {
+		if (this.minecraft == null || this.minecraft.getWindow() == null) {
+			return;
+		}
+		long windowHandle = this.minecraft.getWindow().handle();
+		if (arrowCursorHandle == 0L) {
+			arrowCursorHandle = GLFW.glfwCreateStandardCursor(GLFW.GLFW_ARROW_CURSOR);
+		}
+		GLFW.glfwSetCursor(windowHandle, arrowCursorHandle);
+	}
+
 	private void buildPageContent(int startY, int btnH, int rowGap) {
+		if (!searchIndexingMode && isSearchActive()) {
+			buildSearchResultsPage(startY, btnH, rowGap);
+			return;
+		}
+		buildPageRows(startY, btnH, rowGap);
+	}
+
+	private void buildPageRows(int startY, int btnH, int rowGap) {
 		int y = startY;
+		currentSectionHeader = page != null ? page.label : null;
 		switch (page) {
 			case GENERAL -> {
 				y = addHeader(y, "General");
@@ -703,48 +1358,26 @@ public class WwSettingsScreen extends Screen {
 					true
 				);
 
-				if (cfg.deathWaypoints) {
-					y = addToggleRowWithButton(y, btnH, rowGap,
-						"Death waypoints",
-						"Create a temporary waypoint at your death location.",
-						() -> cfg.deathWaypoints,
-						v -> {
-							boolean prev = cfg.deathWaypoints;
-							cfg.deathWaypoints = v;
-							wWaypointsClient.saveConfig();
-							if (prev != v) {
-								wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-							}
-							init();
-						},
-						true,
-						"Configure",
-						() -> {
-							if (this.minecraft != null) {
-								this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.DEATH));
-							}
+				y = addToggleRowWithButton(y, btnH, rowGap,
+					"Death waypoints",
+					"Create a temporary waypoint at your death location.",
+					() -> cfg.deathWaypoints,
+					v -> {
+						boolean prev = cfg.deathWaypoints;
+						cfg.deathWaypoints = v;
+						wWaypointsClient.saveConfig();
+						if (prev != v) {
+							wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
 						}
-					);
-				} else {
-					y = addToggleRow(
-						y,
-						btnH,
-						rowGap,
-						"Death waypoints",
-						"Create a temporary waypoint at your death location.",
-						() -> cfg.deathWaypoints,
-						v -> {
-							boolean prev = cfg.deathWaypoints;
-							cfg.deathWaypoints = v;
-							wWaypointsClient.saveConfig();
-							if (prev != v) {
-								wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(v);
-							}
-							init();
-						},
-						true
-					);
-				}
+					},
+					true,
+					"Configure",
+					() -> {
+						if (this.minecraft != null) {
+							this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.DEATH));
+						}
+					}
+				);
 
 				y += 6;
 				var sortOrder = new GlassyDropdown<>(0, 0, 10, btnH,
@@ -775,7 +1408,7 @@ public class WwSettingsScreen extends Screen {
 					v -> {
 						cfg.ignoreMinecraftGuiScale = v;
 						wWaypointsClient.saveConfig();
-						init();
+						scheduleDeferredRefresh();
 					},
 					true
 				);
@@ -817,30 +1450,6 @@ public class WwSettingsScreen extends Screen {
 				// Menu background blur removed in 0.3.0-dev.
 
 				y += 10;
-				y = addHeader(y, "Keybinds");
-
-				AbstractSliderButton hideThreshold = new RangedIntSlider(0, 0, 10, btnH,
-					() -> Math.max(0, cfg.hideWaypointsDistanceThreshold),
-					v -> {
-						cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(100_000, v));
-						wWaypointsClient.saveConfig();
-					},
-					0,
-					1000,
-					1,
-					v -> Component.literal(Integer.toString(Math.max(0, v))),
-					0
-				);
-				y = addSettingRow(
-					y,
-					btnH,
-					rowGap,
-					"Hide threshold",
-					"Used by the Hide Waypoints keybind: while active, hide items farther than this (0 = hide all).",
-					hideThreshold
-				);
-
-				y += 10;
 				y = addHeader(y, "Advanced");
 
 				y = addToggleRow(y, btnH, rowGap,
@@ -854,6 +1463,7 @@ public class WwSettingsScreen extends Screen {
 					true
 				);
 			}
+			case KEYBINDS -> buildKeybindsPage(startY, btnH, rowGap);
 			case WAYPOINTS_LABEL_STYLIST -> buildWaypointLabelStylistPage(startY, btnH, rowGap);
 			case DEFAULTS -> buildDefaultsLandingPage(startY, btnH, rowGap);
 			case DEFAULTS_SINGLE -> buildDefaultsTypePage(startY, btnH, rowGap, DefaultsKind.SINGLE);
@@ -867,12 +1477,84 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
+	private void buildSearchResultsPage(int startY, int btnH, int rowGap) {
+		List<SearchResult> results = currentSearchResults();
+		int y = startY + 2;
+		searchJumpTargets.clear();
+		activeSearchResultKeys.clear();
+		Page previousPage = page;
+		boolean previousSearchFilterMode = searchFilterMode;
+		Page previousSearchBuildPage = searchBuildPage;
+		boolean previousSearchBuildPageHeaderAdded = searchBuildPageHeaderAdded;
+		String previousPendingSearchSectionHeader = pendingSearchSectionHeader;
+		String previousCurrentSectionHeader = currentSectionHeader;
+		LinkedHashSet<Page> searchPages = new LinkedHashSet<>();
+		String normalizedQuery = normalizedSearchText(settingsSearchQuery);
+		int resultLimit = Math.min(results.size(), normalizedQuery.length() <= 1 ? 6 : 8);
+		for (int i = 0; i < resultLimit; i++) {
+			SearchEntry entry = results.get(i).entry();
+			activeSearchResultKeys.add(normalizedSettingKey(entry.page(), entry.section(), entry.label()));
+			if (entry.page() != null) {
+				searchPages.add(entry.page());
+			}
+		}
+		searchFilterMode = true;
+		for (Page searchPage : searchPages) {
+			page = searchPage;
+			searchBuildPage = searchPage;
+			searchBuildPageHeaderAdded = false;
+			pendingSearchSectionHeader = searchPage.label;
+			currentSectionHeader = searchPage.label;
+			int before = currentBuiltContentBottom(startY);
+			buildPageRows(y, btnH, rowGap);
+			y = currentBuiltContentBottom(startY);
+			if (y > before) {
+				y += 4;
+			}
+		}
+		searchFilterMode = previousSearchFilterMode;
+		searchBuildPage = previousSearchBuildPage;
+		searchBuildPageHeaderAdded = previousSearchBuildPageHeaderAdded;
+		pendingSearchSectionHeader = previousPendingSearchSectionHeader;
+		currentSectionHeader = previousCurrentSectionHeader;
+		page = previousPage;
+		activeSearchResultKeys.clear();
+		if (searchJumpTargets.isEmpty()) {
+			searchRowTextAllowed = true;
+			addRowText(
+				startY + 6,
+				"No matches",
+				"Try a narrower or different query.",
+				panelLeft + 14,
+				panelWidth - 28,
+				btnH
+			);
+			searchRowTextAllowed = false;
+		}
+	}
+
+	private int currentBuiltContentBottom(int floorY) {
+		int maxY = floorY;
+		for (RowText row : rowTexts) {
+			maxY = Math.max(maxY, row.y + rowTextRenderHeight(row));
+		}
+		for (Header header : headers) {
+			maxY = Math.max(maxY, header.y + this.font.lineHeight + 2);
+		}
+		for (var child : this.children()) {
+			if (child instanceof AbstractWidget widget && !fixedWidgets.contains(widget)) {
+				maxY = Math.max(maxY, widget.getY() + widget.getHeight());
+			}
+		}
+		return maxY;
+	}
+
 	private static boolean canResetPage(Page page) {
 		if (page == null) {
 			return false;
 		}
 		return switch (page) {
-			case DEFAULTS, TEMPLATES, IMPORT -> false;
+			case KEYBINDS, DEFAULTS, TEMPLATES, IMPORT -> false;
 			default -> true;
 		};
 	}
@@ -882,8 +1564,8 @@ public class WwSettingsScreen extends Screen {
 		if (cfg == null) {
 			return;
 		}
-		WwConfig defaults = new WwConfig();
-		com.wwaypoints.client.WwConfigStorage.sanitize(defaults);
+		WwConfig defaults = com.wwaypoints.client.WwConfigStorage.createDefaultConfig();
+		boolean prevDeathWaypoints = cfg.deathWaypoints;
 
 		switch (page) {
 			case GENERAL -> {
@@ -898,23 +1580,10 @@ public class WwSettingsScreen extends Screen {
 				cfg.waypointMenuGuiScale = defaults.waypointMenuGuiScale;
 				cfg.menuBackgroundDarknessPercent = defaults.menuBackgroundDarknessPercent;
 				cfg.hideWaypointsDistanceThreshold = defaults.hideWaypointsDistanceThreshold;
+				cfg.waypointMenuSortOrder = defaults.waypointMenuSortOrder;
 			}
-			case WAYPOINTS_LABEL_STYLIST -> {
-				cfg.showDistance = defaults.showDistance;
-				cfg.labelOpacityPercent = defaults.labelOpacityPercent;
-				cfg.labelBgPad = defaults.labelBgPad;
-				cfg.labelContentScale = defaults.labelContentScale;
-				cfg.distanceContentScale = defaults.distanceContentScale;
-				cfg.iconScale = defaults.iconScale;
-				cfg.colorLabels = defaults.colorLabels;
-				cfg.labelTextShadow = defaults.labelTextShadow;
-				cfg.labelTextShadowOpacityPercent = defaults.labelTextShadowOpacityPercent;
-				cfg.labelTextShadowDarkenMul = defaults.labelTextShadowDarkenMul;
-				cfg.waypointScaleExponent = defaults.waypointScaleExponent;
-				cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
-				restoreStylistPreviewColorFromConfig(cfg);
-				WaypointOverlayLabelRenderer.clearSpriteCache();
-			}
+			case KEYBINDS -> cfg.hideWaypointsDistanceThreshold = defaults.hideWaypointsDistanceThreshold;
+			case WAYPOINTS_LABEL_STYLIST -> resetStylistDefaults(cfg, defaults);
 			case DEFAULTS_SINGLE -> {
 				cfg.singleWaypointDefaults = defaults.singleWaypointDefaults;
 				cfg.labelEyeOffset = defaults.labelEyeOffset;
@@ -936,6 +1605,8 @@ public class WwSettingsScreen extends Screen {
 			}
 			case QUICK_SETTINGS -> cfg.perWaypointEditor = defaults.perWaypointEditor;
 			case HOPLITE -> {
+				cfg.hopliteEnabled = defaults.hopliteEnabled;
+				cfg.partyLinkEnabled = defaults.partyLinkEnabled;
 				cfg.hopliteAutoSupplyDropWaypoints = defaults.hopliteAutoSupplyDropWaypoints;
 				cfg.hopliteAutoPickCreatesWaypoint = defaults.hopliteAutoPickCreatesWaypoint;
 				cfg.hopliteSupplyDropAppearance = defaults.hopliteSupplyDropAppearance;
@@ -951,6 +1622,111 @@ public class WwSettingsScreen extends Screen {
 			case DEFAULTS, TEMPLATES, IMPORT -> {
 			}
 		}
+		com.wwaypoints.client.WwConfigStorage.sanitize(cfg);
+		if (page == Page.GENERAL && prevDeathWaypoints != cfg.deathWaypoints) {
+			wWaypointsClient.syncDeathWaypointsHiddenStateAfterToggle(cfg.deathWaypoints);
+		}
+		if (page == Page.HOPLITE && !cfg.partyLinkEnabled) {
+			wWaypointsClient.getPartyLinkSync().stopSession(Minecraft.getInstance());
+		}
+	}
+
+	private void buildKeybindsPage(int startY, int btnH, int rowGap) {
+		int y = startY;
+		WwConfig cfg = wWaypointsClient.getConfig();
+		if (cfg == null) {
+			return;
+		}
+
+		y = addHeader(y, "wWaypoints");
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Create waypoint",
+			"Creates a waypoint at your target or current position.",
+			wWaypointsClient.getCreateWaypointKey()
+		);
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Open waypoint menu",
+			"Opens the waypoint list/menu.",
+			wWaypointsClient.getOpenWaypointMenuKey()
+		);
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Open settings",
+			"Opens wWaypoints settings.",
+			wWaypointsClient.getOpenWaypointSettingsKey()
+		);
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Clear unlocked",
+			"Prompts to clear unlocked waypoints.",
+			wWaypointsClient.getClearUnlockedKey()
+		);
+
+		y += 10;
+		y = addHeader(y, "Hide Waypoints");
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Keybind",
+			"Toggles the hide-threshold filter for waypoints.",
+			wWaypointsClient.getHideWaypointsKey()
+		);
+
+		AbstractSliderButton hideThreshold = new RangedIntSlider(0, 0, 10, btnH,
+			() -> Math.max(0, cfg.hideWaypointsDistanceThreshold),
+			v -> {
+				cfg.hideWaypointsDistanceThreshold = Math.max(0, Math.min(100_000, v));
+				wWaypointsClient.saveConfig();
+			},
+			0,
+			1000,
+			1,
+			v -> Component.literal(Integer.toString(Math.max(0, v))),
+			0
+		);
+		y = addSettingRow(
+			y,
+			btnH,
+			rowGap,
+			"Threshold",
+			"Used by the Hide Waypoints keybind: while active, hide items farther than this (0 = hide all).",
+			hideThreshold
+		);
+
+		y += 10;
+		y = addHeaderLink(y, "Extras", Page.HOPLITE_EXTRAS);
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Toggle Sneak",
+			"Toggles sneak on or off.",
+			wWaypointsClient.getToggleSneakKey(),
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new ToggleSneakConfigScreen(this));
+				}
+			}
+		);
+		y = addKeybindRow(
+			y,
+			btnH,
+			rowGap,
+			"Sign GUI popup",
+			"Toggles the Sign GUI popup feature on or off.",
+			wWaypointsClient.getSignGuiPopupToggleKey()
+		);
 	}
 
 	private void buildDefaultsLandingPage(int startY, int btnH, int rowGap) {
@@ -1016,7 +1792,7 @@ public class WwSettingsScreen extends Screen {
 						}
 					}
 					wWaypointsClient.saveConfig();
-					init();
+					scheduleDeferredRefresh();
 				},
 				true
 			);
@@ -1093,7 +1869,7 @@ public class WwSettingsScreen extends Screen {
 					init();
 				}
 			);
-			y = addSettingRow(y, btnH, rowGap, "Color rule", null, colorRule);
+			y = addSettingRow(y, btnH, rowGap, "Color rule", "How colors are chosen for new group labels.", colorRule);
 
 			if (crValue == WwConfig.DefaultColorRule.FIXED) {
 				int pad = 14;
@@ -1293,7 +2069,7 @@ public class WwSettingsScreen extends Screen {
 					}
 				}
 				wWaypointsClient.saveConfig();
-				init();
+				scheduleDeferredRefresh();
 			},
 			labelEnabled
 		);
@@ -1354,10 +2130,10 @@ public class WwSettingsScreen extends Screen {
 
 			if ((kind == DefaultsKind.SINGLE || kind == DefaultsKind.CLUMP) && cfg != null) {
 				float globalLabelHeight = cfg.labelEyeOffset;
-				AbstractSliderButton labelHeight = new RangedFloatSlider(0, 0, 10, btnH,
-					() -> d.labelEyeOffset != null ? d.labelEyeOffset : Float.NaN,
+				AbstractSliderButton labelHeight = new DefaultRangedFloatSlider(0, 0, 10, btnH,
+					() -> d.labelEyeOffset,
 					v -> {
-						if (Math.abs(v - globalLabelHeight) < 0.01f) {
+						if (v == null || Math.abs(v - globalLabelHeight) < 0.01f) {
 							d.labelEyeOffset = null;
 						} else {
 							d.labelEyeOffset = v;
@@ -1367,12 +2143,8 @@ public class WwSettingsScreen extends Screen {
 					0.0f,
 					10.0f,
 					0.1f,
-					v -> Component.literal(Float.isNaN(v)
-						? String.format(Locale.ROOT, "Default (%.1f)", globalLabelHeight)
-						: String.format(Locale.ROOT, "%.1f", v)
-					),
-					globalLabelHeight,
-					true
+					v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)),
+					globalLabelHeight
 				);
 				y = addSettingRow(y, btnH, rowGap, "Label height", "Overrides the global Label height for this type.", labelHeight);
 
@@ -1400,13 +2172,9 @@ public class WwSettingsScreen extends Screen {
 						wWaypointsClient.saveConfig();
 					},
 					() -> {
-						boolean overridden = d.labelFadeStartBlocks != null && d.labelFadeEndBlocks != null;
 						float start = d.labelFadeStartBlocks != null ? d.labelFadeStartBlocks : globalFadeStart;
 						float end = d.labelFadeEndBlocks != null ? d.labelFadeEndBlocks : globalFadeEnd;
-						return Component.literal(overridden
-							? String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end)
-							: String.format(Locale.ROOT, "Default (%.1f  -> %.1f)", globalFadeStart, globalFadeEnd)
-						);
+						return Component.literal(String.format(Locale.ROOT, "Start %.1f  End %.1f", start, end));
 					},
 					() -> globalFadeStart,
 					() -> globalFadeEnd
@@ -1432,63 +2200,46 @@ public class WwSettingsScreen extends Screen {
 			blockEnabled
 		);
 
-		y = addToggleRow(
-			y,
-			btnH,
-			rowGap,
-			"Extra options",
-			"Show advanced block defaults (opacity, thickness).",
-			() -> d.extraOptions,
+		int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
+		int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 25;
+		DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
+			() -> d.outlineOpacityPercent,
+			() -> globalOutlineOpacity,
 			v -> {
-				d.extraOptions = v;
+				d.outlineOpacityPercent = v;
 				wWaypointsClient.saveConfig();
-				init();
 			},
-			true
+			v -> Component.literal(v + "%")
 		);
+		outlineOpacity.active = blockEnabled;
+		y = addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
 
-		if (d.extraOptions) {
-			int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
-			int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 25;
-			DefaultPercentSlider outlineOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
-				() -> d.outlineOpacityPercent,
-				() -> globalOutlineOpacity,
-				v -> {
-					d.outlineOpacityPercent = v;
-					wWaypointsClient.saveConfig();
-				},
-				v -> Component.literal(v < 0 ? "Default" : (v + "%"))
-			);
-			outlineOpacity.active = blockEnabled;
-			y = addSettingRow(y, btnH, rowGap, "Outline opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineOpacity);
+		DefaultPercentSlider fillOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
+			() -> d.fillOpacityPercent,
+			() -> globalFillOpacity,
+			v -> {
+				d.fillOpacityPercent = v;
+				wWaypointsClient.saveConfig();
+			},
+			v -> Component.literal(v + "%")
+		);
+		fillOpacity.active = blockEnabled;
+		y = addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
 
-			DefaultPercentSlider fillOpacity = new DefaultPercentSlider(0, 0, 10, btnH,
-				() -> d.fillOpacityPercent,
-				() -> globalFillOpacity,
-				v -> {
-					d.fillOpacityPercent = v;
-					wWaypointsClient.saveConfig();
-				},
-				v -> Component.literal(v < 0 ? "Default" : (v + "%"))
-			);
-			fillOpacity.active = blockEnabled;
-			y = addSettingRow(y, btnH, rowGap, "Fill opacity", blockEnabled ? null : "Disabled: Display mode does not include blocks.", fillOpacity);
-
-			AbstractSliderButton outlineThickness = new RangedFloatSlider(0, 0, 10, btnH,
-				() -> d.outlineThickness != null ? d.outlineThickness : Float.NaN,
-				v -> {
-					d.outlineThickness = v;
-					wWaypointsClient.saveConfig();
-				},
-				0.0f,
-				10.0f,
-				0.5f,
-				v -> Component.literal(Float.isNaN(v) ? "Default" : String.format(Locale.ROOT, "%.1f", v)),
-				2.0f
-			);
-			outlineThickness.active = blockEnabled;
-			y = addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
-		}
+		DefaultRangedFloatSlider outlineThickness = new DefaultRangedFloatSlider(0, 0, 10, btnH,
+			() -> d.outlineThickness,
+			v -> {
+				d.outlineThickness = v;
+				wWaypointsClient.saveConfig();
+			},
+			0.0f,
+			10.0f,
+			0.5f,
+			v -> Component.literal(String.format(Locale.ROOT, "%.1f", v)),
+			2.0f
+		);
+		outlineThickness.active = blockEnabled;
+		y = addSettingRow(y, btnH, rowGap, "Outline thickness", blockEnabled ? null : "Disabled: Display mode does not include blocks.", outlineThickness);
 	}
 
 	private void buildQuickControlsPage(int startY, int btnH, int rowGap) {
@@ -1923,7 +2674,7 @@ public class WwSettingsScreen extends Screen {
 			v -> {
 				cfg.hopliteEnabled = v;
 				wWaypointsClient.saveConfig();
-				init();
+				scheduleDeferredRefresh();
 			},
 			true
 		);
@@ -1932,84 +2683,80 @@ public class WwSettingsScreen extends Screen {
 			return;
 		}
 
-		y = addHeader(y, "Auto supply drop");
-		if (cfg.hopliteAutoSupplyDropWaypoints) {
-			y = addToggleRowWithButton(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Automatically creates supply drop waypoints.",
-				() -> cfg.hopliteAutoSupplyDropWaypoints,
-				v -> {
-					cfg.hopliteAutoSupplyDropWaypoints = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true,
-				"Configure",
-				() -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
-					}
+		y = addHeader(y, "Party Link");
+		y = addToggleRowWithButton(
+			y,
+			btnH,
+			rowGap,
+			"Enable Party Link [BETA]",
+			"Allows Party Link to be started. This feature is in beta and does not start a session by itself.",
+			() -> cfg.partyLinkEnabled,
+			v -> {
+				if (v && !cfg.partyLinkEnabled && this.minecraft != null) {
+					this.minecraft.setScreen(new PartyLinkEnableConfirmScreen(this, () -> {
+						cfg.partyLinkEnabled = true;
+						wWaypointsClient.saveConfig();
+					}));
+					return;
 				}
-			);
-		} else {
-			y = addToggleRow(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Automatically creates supply drop waypoints.",
-				() -> cfg.hopliteAutoSupplyDropWaypoints,
-				v -> {
-					cfg.hopliteAutoSupplyDropWaypoints = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true
-			);
-		}
+				if (!v) {
+					wWaypointsClient.getPartyLinkSync().stopSession(Minecraft.getInstance());
+				}
+				cfg.partyLinkEnabled = v;
+				wWaypointsClient.saveConfig();
+			},
+			true,
+			"Configure",
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new PartyLinkSettingsScreen(this));
+				}
+			}
+		);
+		y += 10;
+
+		y = addHeader(y, "Auto supply drop");
+		y = addToggleRowWithButton(
+			y,
+			btnH,
+			rowGap,
+			"Create waypoints",
+			"Automatically creates supply drop waypoints.",
+			() -> cfg.hopliteAutoSupplyDropWaypoints,
+			v -> {
+				cfg.hopliteAutoSupplyDropWaypoints = v;
+				wWaypointsClient.saveConfig();
+			},
+			true,
+			"Configure",
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.SUPPLY_DROP));
+				}
+			}
+		);
 		y += 10;
 
 		y = addHeader(y, "Auto pick");
-		if (cfg.hopliteAutoPickCreatesWaypoint) {
-			y = addToggleRowWithButton(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Creates a waypoint when you auto-pick an item.",
-				() -> cfg.hopliteAutoPickCreatesWaypoint,
-				v -> {
-					cfg.hopliteAutoPickCreatesWaypoint = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true,
-				"Configure",
-				() -> {
-					if (this.minecraft != null) {
-						this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
-					}
+		y = addToggleRowWithButton(
+			y,
+			btnH,
+			rowGap,
+			"Create waypoints",
+			"Creates a waypoint when you auto-pick an item.",
+			() -> cfg.hopliteAutoPickCreatesWaypoint,
+			v -> {
+				cfg.hopliteAutoPickCreatesWaypoint = v;
+				wWaypointsClient.saveConfig();
+			},
+			true,
+			"Configure",
+			() -> {
+				if (this.minecraft != null) {
+					this.minecraft.setScreen(new HopliteAppearanceScreen(this, HopliteAppearanceScreen.Kind.AUTO_PICK));
 				}
-			);
-		} else {
-			y = addToggleRow(
-				y,
-				btnH,
-				rowGap,
-				"Create waypoints",
-				"Creates a waypoint when you auto-pick an item.",
-				() -> cfg.hopliteAutoPickCreatesWaypoint,
-				v -> {
-					cfg.hopliteAutoPickCreatesWaypoint = v;
-					wWaypointsClient.saveConfig();
-					init();
-				},
-				true
-			);
-		}
+			}
+		);
 	}
 
 	private void buildHopliteExtrasPage(int startY, int btnH, int rowGap) {
@@ -2030,7 +2777,6 @@ public class WwSettingsScreen extends Screen {
 			v -> {
 				cfg.toggleSneakImprovements = v;
 				wWaypointsClient.saveConfig();
-				init();
 			},
 			true,
 			"Configure",
@@ -2040,7 +2786,7 @@ public class WwSettingsScreen extends Screen {
 				}
 			}
 		);
-		y = addToggleRow(
+		y = addToggleRowWithKeybindButton(
 			y,
 			btnH,
 			rowGap,
@@ -2051,7 +2797,8 @@ public class WwSettingsScreen extends Screen {
 				cfg.signGuiPopup = v;
 				wWaypointsClient.saveConfig();
 			},
-			true
+			true,
+			wWaypointsClient.getSignGuiPopupToggleKey()
 		);
 		y = addToggleRow(
 			y,
@@ -2148,9 +2895,10 @@ public class WwSettingsScreen extends Screen {
 		stylistLeftY = startY;
 		stylistLeftH = Math.max(1, contentBottom - startY);
 		int availableW = Math.max(1, (panelRight - rightPad) - stylistLeftX);
-		int rightMinW = 200;
-		int rightMaxW = 300;
-		int leftMinW = 460;
+		boolean compactPreviewLayout = availableW < 860;
+		int rightMinW = compactPreviewLayout ? 150 : 200;
+		int rightMaxW = compactPreviewLayout ? 220 : 300;
+		int leftMinW = compactPreviewLayout ? 320 : 460;
 		int rightW = Mth.clamp((int) Math.round(availableW * 0.25), rightMinW, rightMaxW);
 		int leftW = availableW - gap - rightW;
 		if (leftW < leftMinW) {
@@ -2177,14 +2925,25 @@ public class WwSettingsScreen extends Screen {
 		int innerX = stylistLeftX + pad;
 		int innerW = Math.max(1, stylistLeftW - pad * 2);
 		int gapRow = 10;
-		int controlW = Math.min(260, Math.max(200, (int) Math.round(innerW * 0.42)));
-		int labelW = Math.min(280, Math.max(180, innerW - controlW - gapRow));
+		int controlW = Math.min(260, Math.max(160, (int) Math.round(innerW * 0.42)));
+		int labelW = Math.min(320, Math.max(180, innerW - controlW - gapRow));
 		int controlX = innerX + labelW + gapRow;
 		if (controlX + controlW > stylistLeftX + stylistLeftW - pad) {
 			controlX = stylistLeftX + stylistLeftW - pad - controlW;
 			labelW = Math.max(0, controlX - innerX - gapRow);
 		}
-		int labelX = innerX;
+		stylistCompactRows = innerW < 470 || labelW < 150;
+		if (stylistCompactRows) {
+			controlW = innerW;
+			controlX = innerX;
+			labelW = innerW;
+		}
+		stylistRowGap = gapRow;
+		stylistRowLabelX = innerX;
+		stylistRowLabelW = labelW;
+		stylistRowControlX = controlX;
+		stylistRowControlW = controlW;
+		int labelX = stylistRowLabelX;
 
 		int y = stylistLeftY + 34;
 
@@ -2249,6 +3008,17 @@ public class WwSettingsScreen extends Screen {
 		);
 
 		if (cfg.showDistance) {
+			y = addStylistToggleRow(y, rowH, rowGap, labelX, labelW, controlX, controlW,
+				"Always Show Distance",
+				"ON: current behavior. OFF: within 16 blocks, only the visual distance text fades out for a cleaner look.",
+				() -> cfg.alwaysShowDistance,
+				v -> {
+					cfg.alwaysShowDistance = v;
+					saveAfterStylistChange();
+				},
+				true
+			);
+
 			AbstractSliderButton distanceSize = new RangedFloatSlider(0, 0, 10, rowH,
 				() -> cfg.distanceContentScale,
 				v -> {
@@ -2480,7 +3250,12 @@ public class WwSettingsScreen extends Screen {
 
 	private int addStylistSectionHeader(int y, String text, int x, int w) {
 		if (text == null) text = "";
-		stylistRowTexts.add(new RowText(y, text, null, x, Math.max(0, w), ACCENT, TEXT_SUBTLE));
+		currentSectionHeader = text;
+		if (searchFilterMode) {
+			pendingSearchSectionHeader = text;
+			return y;
+		}
+		stylistRowTexts.add(new RowText(y, text, null, null, 0, x, Math.max(0, w), ACCENT, TEXT_SUBTLE, null));
 		return y + 16;
 	}
 
@@ -2497,6 +3272,69 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private int addStylistSettingRow(int y, int rowH, int rowGap, int labelX, int labelW, int controlX, int controlW, String label, String description, AbstractWidget control) {
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		if (searchFilterMode) {
+			int pad = 20;
+			int innerX = panelLeft + pad;
+			int innerW = Math.max(1, panelWidth - pad * 2);
+			int searchControlW = preferredSearchControlWidth(control, Math.max(140, controlW));
+			int gap = 18;
+			int searchLabelW = Math.min(420, Math.max(200, innerW - searchControlW - gap));
+			int searchControlX = innerX + searchLabelW + gap;
+			if (searchControlX + searchControlW > panelRight - pad) {
+				searchControlX = panelRight - pad - searchControlW;
+				searchLabelW = Math.max(0, searchControlX - innerX - gap);
+			}
+			if (control != null) {
+				control.setX(searchControlX);
+				control.setY(y);
+				control.setWidth(searchControlW);
+				control.setHeight(rowH);
+				addRenderableWidget(control);
+				registerStylistLeftScrollWidget(control);
+			}
+			searchRowTextAllowed = true;
+			int extra = addStylistRowText(y, label, description, innerX, searchLabelW, rowH);
+			searchRowTextAllowed = false;
+			int rowHeight = rowH + extra;
+			if (control != null) {
+				control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+			}
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, searchLabelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+			return y + rowHeight + rowGap + searchResultExtraGap();
+		}
+		if (stylistCompactRows) {
+			String meta = currentSearchMetaLine();
+			searchRowTextAllowed = true;
+			int extra = addStylistRowText(y, label, description, stylistRowLabelX, stylistRowLabelW, rowH);
+			searchRowTextAllowed = false;
+			int textBlockHeight = rowH + extra;
+			int compactControlY = y + textBlockHeight + 4;
+			if (control != null) {
+				control.setX(stylistRowControlX);
+				control.setY(compactControlY);
+				control.setWidth(stylistRowControlW);
+				control.setHeight(rowH);
+				addRenderableWidget(control);
+				registerStylistLeftScrollWidget(control);
+			}
+			int rowHeight = (compactControlY + rowH) - y;
+			if (searchFilterMode) {
+				int targetY = y + searchTitleOffset(meta, stylistRowLabelW);
+				searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, stylistRowLabelX, targetY, Math.max(18, stylistRowLabelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+			} else if (matchesJumpHighlight(label)) {
+				jumpHighlightBaseX = stylistRowLabelX - 6;
+				jumpHighlightBaseY = y - 3;
+				jumpHighlightW = Math.max(1, (stylistRowControlX + stylistRowControlW) - stylistRowLabelX + 12);
+				jumpHighlightH = rowHeight + 6;
+			}
+			return compactControlY + rowH + rowGap + searchResultExtraGap();
+		}
 		if (control != null) {
 			control.setX(controlX);
 			control.setY(y);
@@ -2505,8 +3343,24 @@ public class WwSettingsScreen extends Screen {
 			addRenderableWidget(control);
 			registerStylistLeftScrollWidget(control);
 		}
+		searchRowTextAllowed = true;
 		int extra = addStylistRowText(y, label, description, labelX, labelW, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			if (control != null) {
+				control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+			}
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
 	}
 
 	private int addStylistToggleRow(
@@ -2523,6 +3377,62 @@ public class WwSettingsScreen extends Screen {
 		java.util.function.Consumer<Boolean> setter,
 		boolean enabled
 	) {
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		if (searchFilterMode) {
+			int pad = 20;
+			int innerX = panelLeft + pad;
+			int innerW = Math.max(1, panelWidth - pad * 2);
+			int toggleW = Math.max(42, rowH * 2);
+			int toggleH = Math.max(14, rowH - 2);
+			int gap = 18;
+			int searchLabelW = Math.min(420, Math.max(200, innerW - toggleW - gap));
+			int searchControlX = innerX + searchLabelW + gap;
+			if (searchControlX + toggleW > panelRight - pad) {
+				searchControlX = panelRight - pad - toggleW;
+				searchLabelW = Math.max(0, searchControlX - innerX - gap);
+			}
+			GlassyToggle toggle = new GlassyToggle(searchControlX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+			toggle.active = enabled;
+			addRenderableWidget(toggle);
+			registerStylistLeftScrollWidget(toggle);
+			searchRowTextAllowed = true;
+			int extra = addStylistRowText(y, label, description, innerX, searchLabelW, rowH);
+			searchRowTextAllowed = false;
+			int rowHeight = rowH + extra;
+			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, searchLabelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, innerX, targetY, Math.max(18, searchLabelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+			return y + rowHeight + rowGap + searchResultExtraGap();
+		}
+		if (stylistCompactRows) {
+			int toggleW = Math.max(42, rowH * 2);
+			int toggleH = Math.max(14, rowH - 2);
+			String meta = currentSearchMetaLine();
+			searchRowTextAllowed = true;
+			int extra = addStylistRowText(y, label, description, stylistRowLabelX, stylistRowLabelW, rowH);
+			searchRowTextAllowed = false;
+			int textBlockHeight = rowH + extra;
+			int compactControlY = y + textBlockHeight + 4;
+			GlassyToggle toggle = new GlassyToggle(stylistRowControlX, compactControlY + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+			toggle.active = enabled;
+			addRenderableWidget(toggle);
+			registerStylistLeftScrollWidget(toggle);
+			int rowHeight = (compactControlY + rowH) - y;
+			if (searchFilterMode) {
+				int targetY = y + searchTitleOffset(meta, stylistRowLabelW);
+				searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, stylistRowLabelX, targetY, Math.max(18, stylistRowLabelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+			} else if (matchesJumpHighlight(label)) {
+				jumpHighlightBaseX = stylistRowLabelX - 6;
+				jumpHighlightBaseY = y - 3;
+				jumpHighlightW = Math.max(1, (stylistRowControlX + toggleW) - stylistRowLabelX + 12);
+				jumpHighlightH = rowHeight + 6;
+			}
+			return compactControlY + rowH + rowGap + searchResultExtraGap();
+		}
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
 		int toggleX = controlX;
@@ -2530,8 +3440,22 @@ public class WwSettingsScreen extends Screen {
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 		registerStylistLeftScrollWidget(toggle);
+		searchRowTextAllowed = true;
 		int extra = addStylistRowText(y, label, description, labelX, labelW, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + toggleW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
 	}
 
 	private void registerStylistLeftScrollWidget(AbstractWidget widget) {
@@ -2787,14 +3711,20 @@ public class WwSettingsScreen extends Screen {
 		wWaypointsClient.saveConfig();
 	}
 
-	private void resetStylistDefaults(WwConfig cfg) {
-		WwConfig defaults = new WwConfig();
+	private void resetStylistDefaults(WwConfig cfg, WwConfig defaults) {
+		if (cfg == null) {
+			return;
+		}
+		if (defaults == null) {
+			defaults = com.wwaypoints.client.WwConfigStorage.createDefaultConfig();
+		}
 		cfg.defaultLabelType = defaults.defaultLabelType;
 		cfg.initialAlwaysCapitalize = defaults.initialAlwaysCapitalize;
 		cfg.initialSquareBackground = defaults.initialSquareBackground;
 		cfg.labelIconFallbackId = defaults.labelIconFallbackId;
 		cfg.labelTextDefaultName = defaults.labelTextDefaultName;
 		cfg.showDistance = defaults.showDistance;
+		cfg.alwaysShowDistance = defaults.alwaysShowDistance;
 		cfg.labelOpacityPercent = defaults.labelOpacityPercent;
 		cfg.labelBgPad = defaults.labelBgPad;
 		cfg.labelContentScale = defaults.labelContentScale;
@@ -2807,7 +3737,7 @@ public class WwSettingsScreen extends Screen {
 		cfg.waypointScaleExponent = defaults.waypointScaleExponent;
 		cfg.labelStylistPreviewColorRgb = defaults.labelStylistPreviewColorRgb;
 		restoreStylistPreviewColorFromConfig(cfg);
-		saveAfterStylistChange();
+		WaypointOverlayLabelRenderer.clearSpriteCache();
 	}
 
 	private static String formatDistanceForUi(int blocks) {
@@ -2850,15 +3780,48 @@ public class WwSettingsScreen extends Screen {
 			int by = e.getValue();
 			maxY = Math.max(maxY, by + w.getHeight());
 		}
+		// Wrapped helper text can extend below widget bounds; include it in scroll range.
+		for (RowText row : rowTexts) {
+			int rowBottom = row.y + rowTextRenderHeight(row);
+			maxY = Math.max(maxY, rowBottom);
+		}
+		for (Header header : headers) {
+			maxY = Math.max(maxY, header.y + this.font.lineHeight + 2);
+		}
 		int contentH = Math.max(0, maxY - contentTop);
 		contentMaxScroll = Math.max(0, contentH - viewH + 8);
 		contentScroll = Mth.clamp(contentScroll, 0, contentMaxScroll);
 	}
 
+	private int rowTextRenderHeight(RowText row) {
+		if (row == null || this.font == null) {
+			return 14;
+		}
+		final int lineH = this.font.lineHeight;
+		final int lineGap = 1;
+		final int padTop = 2;
+		int h = 14;
+		int cursorY = padTop;
+		if (row.meta != null && !row.meta.isBlank()) {
+			List<FormattedCharSequence> metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
+			int metaCount = Math.max(1, metaLines.size());
+			cursorY += metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
+			h = Math.max(h, cursorY);
+		}
+		cursorY += lineH + 1;
+		h = Math.max(h, cursorY);
+		if (row.description != null && !row.description.isBlank()) {
+			List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
+			int n = Math.max(1, lines.size());
+			h = Math.max(h, cursorY + n * lineH + Math.max(0, n - 1) * lineGap + 2);
+		}
+		return h;
+	}
+
 	private void applyContentScroll() {
 		for (Map.Entry<AbstractWidget, Integer> e : contentBaseY.entrySet()) {
 			AbstractWidget w = e.getKey();
-			if (page == Page.WAYPOINTS_LABEL_STYLIST && stylistLeftScrollBaseYByWidget.containsKey(w)) {
+			if (!isSearchActive() && page == Page.WAYPOINTS_LABEL_STYLIST && stylistLeftScrollBaseYByWidget.containsKey(w)) {
 				continue;
 			}
 			int by = e.getValue();
@@ -2872,7 +3835,28 @@ public class WwSettingsScreen extends Screen {
 	}
 
 	private int addHeader(int y, String text) {
-		headers.add(new Header(y, text));
+		currentSectionHeader = text;
+		if (searchIndexingMode) {
+			searchIndexSection = text;
+		}
+		if (searchFilterMode) {
+			pendingSearchSectionHeader = text;
+			return y;
+		}
+		headers.add(new Header(y, text, null, ACCENT));
+		return y + 16;
+	}
+
+	private int addHeaderLink(int y, String text, Page targetPage) {
+		currentSectionHeader = text;
+		if (searchIndexingMode) {
+			searchIndexSection = text;
+		}
+		if (searchFilterMode) {
+			pendingSearchSectionHeader = text;
+			return y;
+		}
+		headers.add(new Header(y, text, targetPage, ACCENT));
 		return y + 16;
 	}
 
@@ -2881,12 +3865,38 @@ public class WwSettingsScreen extends Screen {
 		return Math.min(260, Math.max(160, (int) Math.round(innerW * 0.34)));
 	}
 
+	private int preferredSearchControlWidth(AbstractWidget control, int fallback) {
+		if (!searchFilterMode || control == null) {
+			return fallback;
+		}
+		String className = control.getClass().getSimpleName();
+		if (control instanceof AbstractSliderButton) {
+			return Math.min(320, Math.max(240, fallback));
+		}
+		if (className != null && className.toLowerCase(Locale.ROOT).contains("dropdown")) {
+			return Math.min(320, Math.max(240, fallback));
+		}
+		if (control instanceof GlassyButton button) {
+			int textW = this.font != null ? this.font.width(button.getMessage()) : 80;
+			return Math.min(220, Math.max(132, textW + 34));
+		}
+		return Math.min(220, Math.max(164, fallback));
+	}
+
 	private int addSettingRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control) {
-		int pad = 14;
+		return addSettingRow(y, rowH, rowGap, label, description, control, null);
+	}
+
+	private int addSettingRow(int y, int rowH, int rowGap, String label, String description, AbstractWidget control, Runnable labelAction) {
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		int pad = searchFilterMode ? 20 : 14;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
-		int controlW = controlWidthForRows();
-		int gap = 12;
+		int controlW = searchFilterMode ? preferredSearchControlWidth(control, controlWidthForRows()) : controlWidthForRows();
+		int gap = searchFilterMode ? 18 : 12;
 		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
 		int controlX = innerX + labelW + gap;
 		if (controlX + controlW > panelRight - pad) {
@@ -2902,18 +3912,67 @@ public class WwSettingsScreen extends Screen {
 			control.setHeight(rowH);
 			addRenderableWidget(control);
 		}
-		int extra = addRowText(y, label, description, labelX, labelW, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = true;
+		int extra = addRowText(y, label, description, labelX, labelW, rowH, labelAction);
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			if (control != null) {
+				control.setY(y + Math.max(0, (rowHeight - rowH) / 2));
+			}
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		if (!searchFilterMode && labelAction != null && this.font != null) {
+			rowActionTargets.add(new RowActionTarget(
+				labelX,
+				y + 2,
+				Math.max(18, Math.min(labelW, this.font.width(label != null ? label : ""))),
+				this.font.lineHeight + 4,
+				labelAction
+			));
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
+	}
+
+	private int addKeybindRow(int y, int rowH, int rowGap, String label, String description, KeyMapping mapping) {
+		return addKeybindRow(y, rowH, rowGap, label, description, mapping, null);
+	}
+
+	private int addKeybindRow(int y, int rowH, int rowGap, String label, String description, KeyMapping mapping, Runnable labelAction) {
+		GlassyButton button = new GlassyButton(
+			0,
+			0,
+			10,
+			rowH,
+			keybindButtonLabel(mapping),
+			() -> beginKeybindCapture(mapping)
+		);
+		keybindButtons.put(mapping, button);
+		putTip(button,
+			"Click, then press a key or mouse button to bind it.",
+			"Press Esc while rebinding to clear it to Unbound.");
+		return addSettingRow(y, rowH, rowGap, label, description, button, labelAction);
 	}
 
 	private int addToggleRow(int y, int rowH, int rowGap, String label, String description, java.util.function.BooleanSupplier getter, java.util.function.Consumer<Boolean> setter, boolean enabled) {
-		int pad = 14;
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		int pad = searchFilterMode ? 20 : 14;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
-		int controlW = Math.max(toggleW, controlWidthForRows());
-		int gap = 12;
+		int controlW = searchFilterMode ? toggleW : Math.max(toggleW, controlWidthForRows());
+		int gap = searchFilterMode ? 18 : 12;
 		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
 		int controlX = innerX + labelW + gap;
 		if (controlX + controlW > panelRight - pad) {
@@ -2926,8 +3985,22 @@ public class WwSettingsScreen extends Screen {
 		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
+		searchRowTextAllowed = true;
 		int extra = addRowText(y, label, description, labelX, labelW, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
 	}
 
 	private int addToggleRowWithButton(
@@ -2942,14 +4015,22 @@ public class WwSettingsScreen extends Screen {
 		String buttonLabel,
 		Runnable buttonAction
 	) {
-		int pad = 14;
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		int pad = searchFilterMode ? 20 : 14;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
-		int preferredButtonW = 74;
-		int controlW = Math.max(controlWidthForRows(), toggleW + 8 + preferredButtonW);
-		int gap = 12;
+		int preferredButtonW = searchFilterMode
+			? Math.max(92, Math.min(164, (this.font != null ? this.font.width(Component.literal(buttonLabel != null ? buttonLabel : "Edit")) : 48) + 34))
+			: 74;
+		int controlW = searchFilterMode
+			? toggleW + 12 + preferredButtonW
+			: Math.max(controlWidthForRows(), toggleW + 8 + preferredButtonW);
+		int gap = searchFilterMode ? 18 : 12;
 		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
 		int controlX = innerX + labelW + gap;
 		if (controlX + controlW > panelRight - pad) {
@@ -2957,7 +4038,84 @@ public class WwSettingsScreen extends Screen {
 			labelW = Math.max(0, controlX - innerX - gap);
 		}
 		int toggleX = controlX;
-		int buttonX = toggleX + toggleW + 8;
+		int buttonX = toggleX + toggleW + (searchFilterMode ? 12 : 8);
+		int buttonW = Math.max(54, Math.min(96, (controlX + controlW) - buttonX));
+		int labelX = innerX;
+
+		final GlassyButton[] buttonRef = new GlassyButton[1];
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, v -> {
+			if (setter != null) {
+				setter.accept(v);
+			}
+			GlassyButton linkedButton = buttonRef[0];
+			if (linkedButton != null) {
+				linkedButton.active = enabled && getter != null && getter.getAsBoolean();
+			}
+		});
+		toggle.active = enabled;
+		addRenderableWidget(toggle);
+
+		GlassyButton btn = new GlassyButton(buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {
+		});
+		btn.active = enabled && getter.getAsBoolean();
+		buttonRef[0] = btn;
+		addRenderableWidget(btn);
+
+		searchRowTextAllowed = true;
+		int extra = addRowText(y, label, description, labelX, labelW, rowH);
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			toggle.setY(centeredY + (rowH - toggleH) / 2);
+			btn.setY(centeredY);
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
+	}
+
+	private int addToggleRowWithKeybindButton(
+		int y,
+		int rowH,
+		int rowGap,
+		String label,
+		String description,
+		java.util.function.BooleanSupplier getter,
+		java.util.function.Consumer<Boolean> setter,
+		boolean enabled,
+		KeyMapping mapping
+	) {
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		int pad = searchFilterMode ? 20 : 14;
+		int innerX = panelLeft + pad;
+		int innerW = Math.max(1, panelWidth - pad * 2);
+		int toggleW = Math.max(42, rowH * 2);
+		int toggleH = Math.max(14, rowH - 2);
+		int preferredButtonW = searchFilterMode
+			? Math.max(92, Math.min(164, (this.font != null ? this.font.width(keybindButtonLabel(mapping)) : 48) + 34))
+			: 74;
+		int controlW = searchFilterMode
+			? toggleW + 12 + preferredButtonW
+			: Math.max(controlWidthForRows(), toggleW + 8 + preferredButtonW);
+		int gap = searchFilterMode ? 18 : 12;
+		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
+		int controlX = innerX + labelW + gap;
+		if (controlX + controlW > panelRight - pad) {
+			controlX = panelRight - pad - controlW;
+			labelW = Math.max(0, controlX - innerX - gap);
+		}
+		int toggleX = controlX;
+		int buttonX = toggleX + toggleW + (searchFilterMode ? 12 : 8);
 		int buttonW = Math.max(54, Math.min(96, (controlX + controlW) - buttonX));
 		int labelX = innerX;
 
@@ -2965,13 +4123,32 @@ public class WwSettingsScreen extends Screen {
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 
-		GlassyButton btn = new GlassyButton(buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {
-		});
-		btn.active = enabled && getter.getAsBoolean();
+		GlassyButton btn = new GlassyButton(buttonX, y, buttonW, rowH, keybindButtonLabel(mapping), () -> beginKeybindCapture(mapping));
+		keybindButtons.put(mapping, btn);
+		btn.active = enabled;
 		addRenderableWidget(btn);
+		putTip(btn,
+			"Click, then press a key or mouse button to bind it.",
+			"Press Esc while rebinding to clear it to Unbound.");
 
+		searchRowTextAllowed = true;
 		int extra = addRowText(y, label, description, labelX, labelW, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			int centeredY = y + Math.max(0, (rowHeight - rowH) / 2);
+			toggle.setY(centeredY + (rowH - toggleH) / 2);
+			btn.setY(centeredY);
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
 	}
 
 	private int addToggleRowColored(
@@ -2986,13 +4163,17 @@ public class WwSettingsScreen extends Screen {
 		int labelColor,
 		int descColor
 	) {
-		int pad = 14;
+		if (!matchesSearchRow(label, description)) {
+			return y;
+		}
+		y = flushSearchHeaders(y);
+		int pad = searchFilterMode ? 20 : 14;
 		int innerX = panelLeft + pad;
 		int innerW = Math.max(1, panelWidth - pad * 2);
 		int toggleW = Math.max(42, rowH * 2);
 		int toggleH = Math.max(14, rowH - 2);
-		int controlW = Math.max(toggleW, controlWidthForRows());
-		int gap = 12;
+		int controlW = searchFilterMode ? toggleW : Math.max(toggleW, controlWidthForRows());
+		int gap = searchFilterMode ? 18 : 12;
 		int labelW = Math.min(380, Math.max(200, innerW - controlW - gap));
 		int controlX = innerX + labelW + gap;
 		if (controlX + controlW > panelRight - pad) {
@@ -3005,19 +4186,48 @@ public class WwSettingsScreen extends Screen {
 		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
+		searchRowTextAllowed = true;
 		int extra = addRowText(y, label, description, labelX, labelW, labelColor, descColor, rowH);
-		return y + rowH + rowGap + extra;
+		searchRowTextAllowed = false;
+		int rowHeight = rowH + extra;
+		if (searchFilterMode) {
+			toggle.setY(y + Math.max(0, (rowHeight - toggleH) / 2));
+			String meta = currentSearchMetaLine();
+			int targetY = y + searchTitleOffset(meta, labelW);
+			searchJumpTargets.add(new SearchJumpTarget(page, currentSectionHeader, label, labelX, targetY, Math.max(18, labelW), this.font != null ? this.font.lineHeight + 4 : rowH));
+		} else if (matchesJumpHighlight(label)) {
+			jumpHighlightBaseX = labelX - 6;
+			jumpHighlightBaseY = y - 3;
+			jumpHighlightW = Math.max(1, (controlX + controlW) - labelX + 12);
+			jumpHighlightH = rowHeight + 6;
+		}
+		return y + rowH + rowGap + extra + searchResultExtraGap();
 	}
 
 	private int addRowText(int y, String label, String description, int x, int w, int rowH) {
-		return addRowText(y, label, description, x, w, GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE, rowH);
+		return addRowText(y, label, description, x, w, GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE, rowH, null);
 	}
 
 	private int addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH) {
+		return addRowText(y, label, description, x, w, labelColor, descColor, rowH, null);
+	}
+
+	private int addRowText(int y, String label, String description, int x, int w, int rowH, Runnable action) {
+		return addRowText(y, label, description, x, w, GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE, rowH, action);
+	}
+
+	private int addRowText(int y, String label, String description, int x, int w, int labelColor, int descColor, int rowH, Runnable action) {
 		if (label == null) label = "";
 		if (description != null && description.isBlank()) description = null;
-		rowTexts.add(new RowText(y, label, description, x, Math.max(0, w), labelColor, descColor));
-		return computeRowTextExtraHeight(description, Math.max(0, w), rowH);
+		if (searchFilterMode && !searchRowTextAllowed) {
+			return 0;
+		}
+		recordSearchEntry(label, description);
+		int width = Math.max(0, w);
+		String meta = currentSearchMetaLine();
+		int extra = computeRowTextExtraHeight(meta, description, width, rowH);
+		rowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, labelColor, descColor, action));
+		return extra;
 	}
 
 	private void addRowText(int y, String label, String description, int x, int w) {
@@ -3031,27 +4241,41 @@ public class WwSettingsScreen extends Screen {
 	private int addStylistRowText(int y, String label, String description, int x, int w, int rowH) {
 		if (label == null) label = "";
 		if (description != null && description.isBlank()) description = null;
-		stylistRowTexts.add(new RowText(y, label, description, x, Math.max(0, w), GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE));
-		return computeRowTextExtraHeight(description, Math.max(0, w), rowH);
+		if (searchFilterMode && !searchRowTextAllowed) {
+			return 0;
+		}
+		recordSearchEntry(label, description);
+		int width = Math.max(0, w);
+		String meta = currentSearchMetaLine();
+		int extra = computeRowTextExtraHeight(meta, description, width, rowH);
+		stylistRowTexts.add(new RowText(y, label, description, meta, rowH + extra, x, width, GlassyTheme.TEXT, GlassyTheme.TEXT_SUBTLE, null));
+		return extra;
 	}
 
 	private void addStylistRowText(int y, String label, String description, int x, int w) {
 		addStylistRowText(y, label, description, x, w, 20);
 	}
 
-	private int computeRowTextExtraHeight(String description, int w, int rowH) {
-		if (description == null || description.isBlank() || this.font == null) {
+	private int computeRowTextExtraHeight(String meta, String description, int w, int rowH) {
+		if ((description == null || description.isBlank()) && (meta == null || meta.isBlank()) || this.font == null) {
 			return 0;
 		}
 		int base = Math.max(1, rowH);
 		int width = Math.max(1, w);
-		List<FormattedCharSequence> lines = this.font.split(Component.literal(description), width);
-		int n = Math.max(1, lines.size());
 		int lineH = this.font.lineHeight;
 		int lineGap = 1;
 		int padTop = 2;
-		int descStartOff = padTop + lineH + 1;
-		int needed = descStartOff + n * lineH + Math.max(0, n - 1) * lineGap + 2;
+		int needed = padTop + lineH + 2;
+		if (meta != null && !meta.isBlank()) {
+			List<FormattedCharSequence> metaLines = this.font.split(Component.literal(meta), width);
+			int metaCount = Math.max(1, metaLines.size());
+			needed += metaCount * lineH + Math.max(0, metaCount - 1) * lineGap + 3;
+		}
+		if (description != null && !description.isBlank()) {
+			List<FormattedCharSequence> lines = this.font.split(Component.literal(description), width);
+			int n = Math.max(1, lines.size());
+			needed += n * lineH + Math.max(0, n - 1) * lineGap + 2;
+		}
 		return Math.max(0, needed - base);
 	}
 
@@ -3063,11 +4287,23 @@ public class WwSettingsScreen extends Screen {
 		final int lineH = this.font.lineHeight;
 		final int lineGap = 1;
 		final int padTop = 2;
-		final int descStartOff = padTop + lineH + 1;
 
 		for (RowText row : rowTexts) {
 			int yy = row.y - contentScroll;
 			int h = 14;
+			int cursorY = yy + padTop;
+			List<FormattedCharSequence> metaLines = List.of();
+			if (row.meta != null && !row.meta.isBlank()) {
+				metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
+				int metaCount = Math.max(1, metaLines.size());
+				h = Math.max(h, padTop + metaCount * lineH + Math.max(0, metaCount - 1) * lineGap);
+			}
+			int labelY = cursorY;
+			if (!metaLines.isEmpty()) {
+				labelY += metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) * lineGap + 3;
+				h = Math.max(h, labelY - yy);
+			}
+			int descStartOff = (labelY - yy) + lineH + 1;
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
 				int n = Math.max(1, lines.size());
@@ -3079,12 +4315,30 @@ public class WwSettingsScreen extends Screen {
 
 			int x = row.x;
 			int w = row.w;
+			if (searchFilterMode && row.boxHeight > 0) {
+				int cardX = resultCardX();
+				int cardW = resultCardW();
+				int cardY = yy - 6;
+				int cardH = Math.max(row.boxHeight, h) + 10;
+				guiGraphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0x26171B22);
+				guiGraphics.renderOutline(cardX, cardY, cardW, cardH, 0x36515C68);
+				guiGraphics.hLine(cardX + 1, cardX + cardW - 2, cardY + 1, 0x18FFFFFF);
+			}
+
+			for (int i = 0; i < metaLines.size(); i++) {
+				guiGraphics.drawString(this.font, metaLines.get(i), x, cursorY + i * (lineH + lineGap), TEXT_MUTED, false);
+			}
 
 			String label = row.label != null ? row.label : "";
 			if (w > 0 && this.font.width(label) > w && w > this.font.width(ellipsis)) {
 				label = this.font.plainSubstrByWidth(label, w - this.font.width(ellipsis)) + ellipsis;
 			}
-			guiGraphics.drawString(this.font, Component.literal(label), x, yy + padTop, row.labelColor, false);
+			SearchJumpTarget jumpTarget = searchFilterMode ? findSearchJumpTargetForRow(row) : null;
+			Component labelComponent = searchFilterMode
+				? Component.literal(label).withStyle(ChatFormatting.BOLD)
+				: Component.literal(label);
+			int labelColor = jumpTarget != null ? GlassyTheme.TEXT : row.labelColor;
+			guiGraphics.drawString(this.font, labelComponent, x, labelY, labelColor, false);
 
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, w));
@@ -3105,11 +4359,23 @@ public class WwSettingsScreen extends Screen {
 		final int lineH = this.font.lineHeight;
 		final int lineGap = 1;
 		final int padTop = 2;
-		final int descStartOff = padTop + lineH + 1;
 
 		for (RowText row : stylistRowTexts) {
 			int yy = (int) Math.round(row.y - stylistLeftScroll);
 			int h = 14;
+			int cursorY = yy + padTop;
+			List<FormattedCharSequence> metaLines = List.of();
+			if (row.meta != null && !row.meta.isBlank()) {
+				metaLines = this.font.split(Component.literal(row.meta), Math.max(1, row.w));
+				int metaCount = Math.max(1, metaLines.size());
+				h = Math.max(h, padTop + metaCount * lineH + Math.max(0, metaCount - 1) * lineGap);
+			}
+			int labelY = cursorY;
+			if (!metaLines.isEmpty()) {
+				labelY += metaLines.size() * lineH + Math.max(0, metaLines.size() - 1) * lineGap + 3;
+				h = Math.max(h, labelY - yy);
+			}
+			int descStartOff = (labelY - yy) + lineH + 1;
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, row.w));
 				int n = Math.max(1, lines.size());
@@ -3121,12 +4387,30 @@ public class WwSettingsScreen extends Screen {
 
 			int x = row.x;
 			int w = row.w;
+			if (searchFilterMode && row.boxHeight > 0) {
+				int cardX = resultCardX();
+				int cardW = resultCardW();
+				int cardY = yy - 6;
+				int cardH = Math.max(row.boxHeight, h) + 10;
+				guiGraphics.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0x26171B22);
+				guiGraphics.renderOutline(cardX, cardY, cardW, cardH, 0x36515C68);
+				guiGraphics.hLine(cardX + 1, cardX + cardW - 2, cardY + 1, 0x18FFFFFF);
+			}
+
+			for (int i = 0; i < metaLines.size(); i++) {
+				guiGraphics.drawString(this.font, metaLines.get(i), x, cursorY + i * (lineH + lineGap), TEXT_MUTED, false);
+			}
 
 			String label = row.label != null ? row.label : "";
 			if (w > 0 && this.font.width(label) > w && w > this.font.width(ellipsis)) {
 				label = this.font.plainSubstrByWidth(label, w - this.font.width(ellipsis)) + ellipsis;
 			}
-			guiGraphics.drawString(this.font, Component.literal(label), x, yy + padTop, row.labelColor, false);
+			SearchJumpTarget jumpTarget = searchFilterMode ? findSearchJumpTargetForRow(row) : null;
+			Component labelComponent = searchFilterMode
+				? Component.literal(label).withStyle(ChatFormatting.BOLD)
+				: Component.literal(label);
+			int labelColor = jumpTarget != null ? GlassyTheme.TEXT : row.labelColor;
+			guiGraphics.drawString(this.font, labelComponent, x, labelY, labelColor, false);
 
 			if (row.description != null && !row.description.isBlank()) {
 				List<FormattedCharSequence> lines = this.font.split(Component.literal(row.description), Math.max(1, w));
@@ -3178,6 +4462,9 @@ public class WwSettingsScreen extends Screen {
 		int thickness = screenScale < 1.0f ? Math.max(1, (int) Math.ceil(1.0f / screenScale)) : 1;
 		for (var child : this.children()) {
 			if (!(child instanceof AbstractWidget widget)) {
+				continue;
+			}
+			if (widget == settingsSearchBox) {
 				continue;
 			}
 			if (!widget.visible || !widget.active) {
@@ -3773,6 +5060,7 @@ public class WwSettingsScreen extends Screen {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 		private double animValue;
+		private final double defaultValue01;
 
 		private DefaultPercentSlider(int x, int y, int width, int height, IntSupplier getter, IntSupplier defaultValue, IntConsumer setter, IntFunction<Component> label) {
 			super(x, y, width, height, Component.empty(), 0.0);
@@ -3780,17 +5068,36 @@ public class WwSettingsScreen extends Screen {
 			this.defaultValue = defaultValue;
 			this.setter = setter;
 			this.label = label;
-			int v = getter != null ? getter.getAsInt() : -1;
-			int shown = v < 0 ? (defaultValue != null ? clampPercent(defaultValue.getAsInt()) : 50) : clampPercent(v);
+			int shown = shownPercent();
 			this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
+			this.animValue = this.value;
+			this.defaultValue01 = shownDefaultPercent() / 100.0;
+			updateMessage();
+		}
+
+		private int shownDefaultPercent() {
+			return defaultValue != null ? clampPercent(defaultValue.getAsInt()) : 50;
+		}
+
+		private int shownPercent() {
+			int v = getter != null ? getter.getAsInt() : -1;
+			return v < 0 ? shownDefaultPercent() : clampPercent(v);
+		}
+
+		private void resetToDefault() {
+			if (setter != null) {
+				setter.accept(-1);
+			}
+			this.value = defaultValue01;
 			this.animValue = this.value;
 			updateMessage();
 		}
 
 		@Override
 		protected void updateMessage() {
-			int v = getter != null ? getter.getAsInt() : -1;
-			this.setMessage(label != null ? label.apply(v) : Component.literal("Opacity"));
+			int shown = shownPercent();
+			this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
+			this.setMessage(label != null ? label.apply(shown) : Component.literal("Opacity"));
 		}
 
 		@Override
@@ -3805,7 +5112,10 @@ public class WwSettingsScreen extends Screen {
 
 		@Override
 		public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
-			// No default snap here; this slider represents "Default" as a special state.
+			if (event != null && this.active && this.visible && event.button() == 0 && isShiftDown()) {
+				resetToDefault();
+				return true;
+			}
 			return super.mouseDragged(event, dragX, dragY);
 		}
 
@@ -3813,7 +5123,7 @@ public class WwSettingsScreen extends Screen {
 		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 			double speed = this.isHovered ? 0.55 : 0.30;
 			this.animValue = Mth.lerp(speed, this.animValue, this.value);
-			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, Double.NaN, this.getMessage(), this.active, this.isHovered);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
 		}
 
 		@Override
@@ -3824,14 +5134,14 @@ public class WwSettingsScreen extends Screen {
 					return true;
 				}
 				Screen parent = mc.screen;
-				int got = getter != null ? getter.getAsInt() : -1;
-				String initial = got < 0 ? "" : Integer.toString(clampPercent(got));
+				int initialPct = shownPercent();
+				int defaultPct = shownDefaultPercent();
 				mc.setScreen(new NumericInputScreen(
 					parent,
 					Component.literal("Set Value"),
 					Component.literal("Percent"),
-					initial,
-					"",
+					Integer.toString(initialPct),
+					Integer.toString(defaultPct),
 					true,
 					NumericInputScreen.intFilter(),
 					s -> {
@@ -3850,13 +5160,7 @@ public class WwSettingsScreen extends Screen {
 					},
 					s -> {
 						if (s == null || s.isBlank()) {
-							if (setter != null) {
-								setter.accept(-1);
-							}
-							int shown = defaultValue != null ? clampPercent(defaultValue.getAsInt()) : 50;
-							this.value = Mth.clamp(shown / 100.0, 0.0, 1.0);
-							this.animValue = this.value;
-							updateMessage();
+							resetToDefault();
 							return null;
 						}
 						try {
@@ -3876,7 +5180,170 @@ public class WwSettingsScreen extends Screen {
 				));
 				return true;
 			}
+			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && isShiftDown()) {
+				resetToDefault();
+				return true;
+			}
 			return super.mouseClicked(event, doubleClick);
+		}
+	}
+
+	private static final class DefaultRangedFloatSlider extends AbstractSliderButton {
+		private final java.util.function.Supplier<Float> getter;
+		private final java.util.function.Consumer<Float> setter;
+		private final float min;
+		private final float max;
+		private final float step;
+		private final java.util.function.Function<Float, Component> label;
+		private final float defaultValue;
+		private final double defaultValue01;
+		private double animValue;
+
+		private DefaultRangedFloatSlider(
+			int x,
+			int y,
+			int width,
+			int height,
+			java.util.function.Supplier<Float> getter,
+			java.util.function.Consumer<Float> setter,
+			float min,
+			float max,
+			float step,
+			java.util.function.Function<Float, Component> label,
+			float defaultValue
+		) {
+			super(x, y, width, height, Component.empty(), 0.0);
+			this.getter = getter;
+			this.setter = setter;
+			this.min = min;
+			this.max = max;
+			this.step = step;
+			this.label = label;
+			this.defaultValue = clamp(defaultValue, min, max);
+			this.defaultValue01 = (this.defaultValue - min) / Math.max(0.0001f, (max - min));
+			float shown = shownValue();
+			this.value = (shown - min) / Math.max(0.0001f, (max - min));
+			this.animValue = this.value;
+			updateMessage();
+		}
+
+		private float shownValue() {
+			Float got = getter != null ? getter.get() : null;
+			return got != null && Float.isFinite(got) ? clamp(got, min, max) : defaultValue;
+		}
+
+		private void resetToDefault() {
+			if (setter != null) {
+				setter.accept(null);
+			}
+			this.value = defaultValue01;
+			this.animValue = this.value;
+			updateMessage();
+		}
+
+		@Override
+		protected void updateMessage() {
+			float shown = shownValue();
+			this.value = (shown - min) / Math.max(0.0001f, (max - min));
+			this.setMessage(label != null ? label.apply(shown) : Component.literal(String.format(Locale.ROOT, "%.1f", shown)));
+		}
+
+		@Override
+		protected void applyValue() {
+			float raw = (float) (min + (max - min) * this.value);
+			float stepped = step <= 0.0f ? raw : Math.round(raw / step) * step;
+			float clamped = clamp(stepped, min, max);
+			this.value = (clamped - min) / Math.max(0.0001f, (max - min));
+			if (setter != null) {
+				setter.accept(clamped);
+			}
+			updateMessage();
+		}
+
+		@Override
+		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+			double speed = this.isHovered ? 0.55 : 0.30;
+			this.animValue = Mth.lerp(speed, this.animValue, this.value);
+			renderGlassySlider(guiGraphics, mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.animValue, defaultValue01, this.getMessage(), this.active, this.isHovered);
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			if (event != null && this.active && this.visible && event.button() == 1 && this.isMouseOver(event.x(), event.y())) {
+				Minecraft mc = Minecraft.getInstance();
+				if (mc == null) {
+					return true;
+				}
+				Screen parent = mc.screen;
+				float shown = shownValue();
+				mc.setScreen(new NumericInputScreen(
+					parent,
+					Component.literal("Set Value"),
+					Component.literal("Value"),
+					String.format(Locale.ROOT, "%.3f", shown),
+					String.format(Locale.ROOT, "%.3f", defaultValue),
+					true,
+					NumericInputScreen.floatFilter(),
+					s -> {
+						if (s == null || s.isBlank()) {
+							return null;
+						}
+						try {
+							float v = Float.parseFloat(s);
+							if (!Float.isFinite(v)) {
+								return "Invalid number.";
+							}
+							if (v < min || v > max) {
+								return "Value outside allowed range.";
+							}
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					},
+					s -> {
+						if (s == null || s.isBlank()) {
+							resetToDefault();
+							return null;
+						}
+						try {
+							float v = Float.parseFloat(s);
+							if (!Float.isFinite(v)) {
+								return "Invalid number.";
+							}
+							float stepped = step <= 0.0f ? v : Math.round(v / step) * step;
+							float next = clamp(stepped, min, max);
+							if (setter != null) {
+								setter.accept(next);
+							}
+							updateMessage();
+							this.animValue = this.value;
+							return null;
+						} catch (NumberFormatException ignored) {
+							return "Invalid number.";
+						}
+					}
+				));
+				return true;
+			}
+			if (event != null && this.active && this.visible && event.button() == 0 && this.isMouseOver(event.x(), event.y()) && isShiftDown()) {
+				resetToDefault();
+				return true;
+			}
+			return super.mouseClicked(event, doubleClick);
+		}
+
+		@Override
+		public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+			if (event != null && this.active && this.visible && event.button() == 0 && isShiftDown()) {
+				resetToDefault();
+				return true;
+			}
+			return super.mouseDragged(event, dragX, dragY);
+		}
+
+		private static float clamp(float v, float min, float max) {
+			return Math.max(min, Math.min(max, v));
 		}
 	}
 

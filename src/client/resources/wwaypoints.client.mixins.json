@@ -6,6 +6,7 @@
     "ChatListenerCoordsMixin",
     "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
+    "ClientInputAccessor",
     "GameRendererAccessor",
     "GuiGraphicsAccessor",
     "GuiHiddenPotionEffectsMixin",

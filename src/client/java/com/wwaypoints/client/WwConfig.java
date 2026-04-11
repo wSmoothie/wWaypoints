@@ -83,6 +83,44 @@ public class WwConfig {
 	 */
 	/** Master switch for all Hoplite-related features. */
 	public boolean hopliteEnabled = true;
+	/** Hoplite Party Link sync over /pc chat payloads. */
+	public boolean partyLinkEnabled = false;
+	/** Party Link: send local updates to party chat payloads. */
+	public boolean partyLinkSendEnabled = true;
+	/** Party Link: legacy receive toggle (kept for migration, always treated as ON). */
+	public boolean partyLinkReceiveEnabled = true;
+	public enum PartyLinkCooldownMode {
+		NON,
+		VIP,
+		VIP_FAST,
+		/** Legacy config compatibility only; treated as NON. */
+		CUSTOM
+	}
+	/** Party Link send pacing profile. */
+	public PartyLinkCooldownMode partyLinkCooldownMode = PartyLinkCooldownMode.NON;
+	/** Party Link custom send pacing in ms when cooldown mode is CUSTOM (0-5000). */
+	public int partyLinkCustomCooldownMs = 3050;
+	/** Party Link rank mode for send-rate pacing. false=NON, true=VIP. Legacy migration field. */
+	public boolean partyLinkRankVip = false;
+	/** Party Link: hide outgoing payload command previews in chat. */
+	public boolean partyLinkHidePayloads = true;
+	/** Party Link: show live payload send progress in chat overlay. */
+	public boolean partyLinkPayloadProgress = false;
+	/** Party Link: play sounds for inbound sync/control events. */
+	public boolean partyLinkReceiveSoundNotifications = true;
+	/**
+	 * Party Link: include lightweight nick-signature reinforcement in identity frames.
+	 * Forced ON (the UI toggle was removed); this legacy config field is kept for migration.
+	 */
+	public boolean partyLinkNickSignature = true;
+	/** Deprecated (removed UI/feature): kept for config migration compatibility. */
+	public boolean partyLinkHideBackgroundSync = true;
+	/** Deprecated (removed UI/feature): kept for config migration compatibility. */
+	public boolean partyLinkReceiveChatNotifications = false;
+	/** Party Link: legacy receive notify toggle (migration compatibility). */
+	public boolean partyLinkReceiveNotifications = true;
+	/** Party Link mode: false=MANUAL (default), true=AUTO. */
+	public boolean partyLinkAutoMode = false;
 
 	public enum DefaultColorRule {
 		FIXED,
@@ -257,7 +295,7 @@ public class WwConfig {
 	public static HopliteAppearance defaultDeathWaypointAppearance() {
 		HopliteAppearance a = new HopliteAppearance();
 		a.displayMode = Waypoint.DisplayMode.LABEL_ONLY;
-		a.labelType = Waypoint.LabelType.TEXT;
+		a.labelType = Waypoint.LabelType.INITIAL;
 		a.colorRule = DefaultColorRule.FIXED;
 		a.fixedColorRgb = 0xC8C8C8;
 		a.iconId = "minecraft:grass_block";
@@ -282,6 +320,9 @@ public class WwConfig {
 
 	/** When enabled, labels show distance below the label (e.g. "1.0K"). */
 	public boolean showDistance = true;
+
+	/** When OFF, distance text fades out within 16 blocks instead of always staying fully visible. */
+	public boolean alwaysShowDistance = true;
 
 	/**
 	 * When the Hide Waypoints keybind is active, only render waypoints within this many blocks.

@@ -41,6 +41,7 @@ import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -88,6 +89,8 @@ public final class WaypointWorldRenderer {
 	private static final float LABEL_SCALE_GROW_START = 50.0f;
 	private static final float LABEL_SCALE_GROW_END = 400.0f;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
+	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
+	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
 	// Hoplite supply drops fade fully by 10 blocks, then get auto-removed by the client tick.
 	private static final double HOPLITE_SUPPLY_FADE_START_BLOCKS = 15.0;
 	private static final double HOPLITE_SUPPLY_FADE_END_BLOCKS = 10.0;
@@ -231,12 +234,16 @@ public final class WaypointWorldRenderer {
 			double playerZ = mc.player.getZ();
 			double fadeOutRange = Math.max(0.0, cfg.waypointFadeOutRange);
 			com.wwaypoints.client.WaypointMenuNavigation.State navState = wWaypointsClient.getWaypointMenuNavigationForCurrentContext();
+			boolean allowPartyLink = isPartyLinkWorldDimension(mc);
 			resetGroupMinDistSq();
-			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState);
+			updateGroupMinDistSq(waypointManager, playerX, playerY, playerZ, navState, allowPartyLink);
 			boolean renderBlocks = true;
 			boolean itemFocus = wWaypointsClient.isWaypointMenuItemFocusActive();
 
 			for (Waypoint waypoint : waypointManager.getInternal()) {
+				if (!allowPartyLink && (wWaypointsClient.isPartyLinkManagedWaypoint(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint))) {
+					continue;
+				}
 				if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) {
 					continue;
 				}
@@ -369,12 +376,39 @@ public final class WaypointWorldRenderer {
 		}
 	}
 
-	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState) {
+	private static boolean isPartyLinkWorldDimension(Minecraft mc) {
+		if (mc == null || mc.level == null || mc.level.dimension() == null) {
+			return true;
+		}
+		try {
+			String active = wWaypointsClient.getActiveDimensionId();
+			if ("minecraft:overworld".equals(active)) {
+				return true;
+			}
+		} catch (Throwable ignored) {
+		}
+		try {
+			String raw = mc.level.dimension().identifier().toString();
+			if (raw != null) {
+				String id = raw.toLowerCase(Locale.ROOT);
+				if ("minecraft:overworld".equals(id) || "minecraft:game_world".equals(id) || id.endsWith(":game_world")) {
+					return true;
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return mc.level.dimension().equals(Level.OVERWORLD);
+	}
+
+	private static void updateGroupMinDistSq(WaypointManager waypointManager, double playerX, double playerY, double playerZ, com.wwaypoints.client.WaypointMenuNavigation.State navState, boolean allowPartyLink) {
 		if (waypointManager == null) {
 			return;
 		}
 		for (Waypoint waypoint : waypointManager.getInternal()) {
 			if (waypoint == null) continue;
+			if (!allowPartyLink && (wWaypointsClient.isPartyLinkManagedWaypoint(waypoint) || wWaypointsClient.isInPartyLinkFolder(waypoint))) {
+				continue;
+			}
 			if (waypoint.getType() != Waypoint.Type.NORMAL && waypoint.getType() != Waypoint.Type.CLUMP) continue;
 			if (waypointManager.isHiddenIncludingGroup(waypoint, navState)) continue;
 			if (!wWaypointsClient.allowsWaypointInWaypointMenuNavigationScope(waypoint.getId())) continue;
@@ -717,19 +751,23 @@ public final class WaypointWorldRenderer {
 			return;
 		}
 
+		double exactDistanceBlocks = 0.0;
+		int distanceBlocks = 0;
 		String distanceSuffix = null;
 		if (showDistance) {
 			Minecraft mc = Minecraft.getInstance();
-			int blocks = distanceToPlayerBlocks(mc, worldX, worldY, worldZ);
-			distanceSuffix = "[" + formatDistanceCompact(blocks) + "]";
+			exactDistanceBlocks = distanceToPlayerDistance(mc, worldX, worldY, worldZ);
+			distanceBlocks = (int) Math.round(exactDistanceBlocks);
+			distanceSuffix = "[" + formatDistanceCompact(distanceBlocks) + "]";
 		}
+		float distanceAlphaMul = distanceSuffix != null ? distanceDisplayAlpha(CURRENT_CONFIG, exactDistanceBlocks) : 1.0f;
 
 		if (labelType == Waypoint.LabelType.ICON) {
 			if (waypoint.getIconLabelMode() == Waypoint.IconLabelMode.FIRST_LETTER) {
 				String letter = firstLetterOrW(waypoint.getName());
-				renderFloatingIconLetterAt(matrices, consumers, font, letter, waypoint.getColor(), distanceSuffix, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
+				renderFloatingIconLetterAt(matrices, consumers, font, letter, waypoint.getColor(), distanceSuffix, distanceAlphaMul, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
 			} else {
-				renderFloatingIconAt(matrices, consumers, font, waypoint.getIconId(), waypoint.getColor(), distanceSuffix, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
+				renderFloatingIconAt(matrices, consumers, font, waypoint.getIconId(), waypoint.getColor(), distanceSuffix, distanceAlphaMul, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
 			}
 			return;
 		}
@@ -738,8 +776,7 @@ public final class WaypointWorldRenderer {
 		if (base == null) {
 			return;
 		}
-		String text = distanceSuffix != null ? (base + " " + distanceSuffix) : base;
-		renderFloatingTextMarkerAt(matrices, consumers, font, submit, text, waypoint.getColor(), cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
+		renderFloatingTextMarkerAt(matrices, consumers, font, submit, base, distanceSuffix, distanceAlphaMul, waypoint.getColor(), cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
 	}
 
 	private static String firstLetterOrW(String name) {
@@ -754,6 +791,21 @@ public final class WaypointWorldRenderer {
 		return new String(Character.toChars(cp));
 	}
 
+	private static float distanceDisplayAlpha(WwConfig cfg, double distanceBlocks) {
+		if (cfg == null || cfg.alwaysShowDistance) {
+			return 1.0f;
+		}
+		if (distanceBlocks >= DISTANCE_NEAR_FADE_START_BLOCKS) {
+			return 1.0f;
+		}
+		if (distanceBlocks <= DISTANCE_NEAR_FADE_END_BLOCKS) {
+			return 0.0f;
+		}
+		float fade = (float) ((distanceBlocks - DISTANCE_NEAR_FADE_END_BLOCKS)
+			/ (double) (DISTANCE_NEAR_FADE_START_BLOCKS - DISTANCE_NEAR_FADE_END_BLOCKS));
+		return Mth.clamp(fade, 0.0f, 1.0f);
+	}
+
 	private static String fullNameOrNull(String name) {
 		if (name == null) {
 			return null;
@@ -762,14 +814,14 @@ public final class WaypointWorldRenderer {
 		return trimmed.isEmpty() ? null : trimmed;
 	}
 
-	private static int distanceToPlayerBlocks(Minecraft mc, double worldX, double worldY, double worldZ) {
+	private static double distanceToPlayerDistance(Minecraft mc, double worldX, double worldY, double worldZ) {
 		if (mc == null || mc.player == null) {
-			return 0;
+			return 0.0;
 		}
 		double dx = worldX - mc.player.getX();
 		double dy = worldY - mc.player.getY();
 		double dz = worldZ - mc.player.getZ();
-		return (int) Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
+		return Math.sqrt(dx * dx + dy * dy + dz * dz);
 	}
 
 	private static String formatDistanceCompact(int meters) {
@@ -1396,6 +1448,7 @@ public final class WaypointWorldRenderer {
 		String iconId,
 		int labelRgb,
 		String distanceSuffix,
+		float distanceAlphaMul,
 		Vec3 cameraPos,
 		double worldX,
 		double worldY,
@@ -1410,7 +1463,7 @@ public final class WaypointWorldRenderer {
 		if (stack.isEmpty()) {
 			return;
 		}
-		renderFloatingIconAt(matrices, consumers, font, stack, null, labelRgb, distanceSuffix, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
+		renderFloatingIconAt(matrices, consumers, font, stack, null, labelRgb, distanceSuffix, distanceAlphaMul, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
 	}
 
 	private static void renderFloatingIconLetterAt(
@@ -1420,6 +1473,7 @@ public final class WaypointWorldRenderer {
 		String iconLetter,
 		int labelRgb,
 		String distanceSuffix,
+		float distanceAlphaMul,
 		Vec3 cameraPos,
 		double worldX,
 		double worldY,
@@ -1430,7 +1484,7 @@ public final class WaypointWorldRenderer {
 		OverlapStyle overlap,
 		boolean throughWalls
 	) {
-		renderFloatingIconAt(matrices, consumers, font, ItemStack.EMPTY, iconLetter, labelRgb, distanceSuffix, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
+		renderFloatingIconAt(matrices, consumers, font, ItemStack.EMPTY, iconLetter, labelRgb, distanceSuffix, distanceAlphaMul, cameraPos, worldX, worldY, worldZ, distSq, iconScale, alphaMul, overlap, throughWalls);
 	}
 
 	private static void renderFloatingIconAt(
@@ -1441,6 +1495,7 @@ public final class WaypointWorldRenderer {
 		String iconLetter,
 		int labelRgb,
 		String distanceSuffix,
+		float distanceAlphaMul,
 		Vec3 cameraPos,
 		double worldX,
 		double worldY,
@@ -1495,7 +1550,7 @@ public final class WaypointWorldRenderer {
 
 		float padPx = Math.max(0.0f, labelSettings.bgPadPx + overlap.extraBgPadPx);
 		float padUnits = desiredPx <= 0.0001f ? 0.0f : (padPx / desiredPx);
-		boolean hasDistance = distanceSuffix != null && !distanceSuffix.isBlank() && font != null;
+		boolean hasDistance = distanceSuffix != null && !distanceSuffix.isBlank() && font != null && distanceAlphaMul > 0.0f;
 		// Gap is in "icon units" (1.0 = icon box height). Use a fixed pixel gap so spacing stays stable across scales.
 		float gapUnits = (!hasDistance || desiredPx <= 0.0001f) ? 0.0f : (4.0f / desiredPx);
 		float textScaleUnits = font != null ? (1.0f / Math.max(1.0f, (float) font.lineHeight)) : 0.0f;
@@ -1542,7 +1597,10 @@ public final class WaypointWorldRenderer {
 			PoseStack.Pose pose = matrices.last();
 			quad(pose, bgConsumer, -iconBgHalfX, iconCenterY - iconBgHalfY, zBg, iconBgHalfX, iconCenterY - iconBgHalfY, zBg, iconBgHalfX, iconCenterY + iconBgHalfY, zBg, -iconBgHalfX, iconCenterY + iconBgHalfY, zBg, r, g, b, bgAlpha);
 			if (hasDistance) {
-				quad(pose, bgConsumer, -distBgHalfX, distCenterY - distBgHalfY, zBg, distBgHalfX, distCenterY - distBgHalfY, zBg, distBgHalfX, distCenterY + distBgHalfY, zBg, -distBgHalfX, distCenterY + distBgHalfY, zBg, r, g, b, bgAlpha);
+				int distBgAlpha = Mth.clamp(Math.round(bgAlpha * distanceAlphaMul), 0, 255);
+				if (distBgAlpha > 0) {
+					quad(pose, bgConsumer, -distBgHalfX, distCenterY - distBgHalfY, zBg, distBgHalfX, distCenterY - distBgHalfY, zBg, distBgHalfX, distCenterY + distBgHalfY, zBg, -distBgHalfX, distCenterY + distBgHalfY, zBg, r, g, b, distBgAlpha);
+				}
 			}
 		}
 		if (overlap.backDimAlpha > 0) {
@@ -1587,7 +1645,7 @@ public final class WaypointWorldRenderer {
 		}
 
 		if (hasDistance && font != null) {
-			int a = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
+			int a = Mth.clamp(Math.round(255.0f * alphaMul * distanceAlphaMul), 0, 255);
 			int argb = (a << 24) | 0xFFFFFF;
 			int shadowArgb = computeShadowArgb(labelSettings, labelRgb, a);
 			float widthPx = font.width(distanceSuffix);
@@ -1608,6 +1666,8 @@ public final class WaypointWorldRenderer {
 		Font font,
 		OrderedSubmitNodeCollector submit,
 		String text,
+		String distanceSuffix,
+		float distanceAlphaMul,
 		int labelRgb,
 		Vec3 cameraPos,
 		double worldX,
@@ -1654,16 +1714,20 @@ public final class WaypointWorldRenderer {
 		// Pixel-space billboard (1 unit = 1px at this distance).
 		matrices.scale(unitsPerPixel, unitsPerPixel, unitsPerPixel);
 
-		String labelText = (text == null) ? "" : text.trim();
-		if (labelText.isEmpty()) {
-			labelText = "w";
+		String baseText = (text == null) ? "" : text.trim();
+		if (baseText.isEmpty()) {
+			baseText = "w";
 		}
+		String suffixText = distanceSuffix != null ? distanceSuffix.trim() : "";
+		boolean hasDistanceSuffix = !suffixText.isEmpty() && distanceAlphaMul > 0.0f;
 		float fontScale = desiredPx / Math.max(1.0f, (float) font.lineHeight);
-		float textWidthPx = font.width(labelText) * fontScale;
-			float contentHalfWidthPx = Math.max(desiredPx / 2.0f, textWidthPx / 2.0f);
-			float bgHalfX = contentHalfWidthPx + padPx;
-			float bgHalfY = desiredPx / 2.0f + padPx;
-			float zBg = LABEL_BG_Z;
+		float baseWidthPx = font.width(baseText) * fontScale;
+		float suffixWidthPx = hasDistanceSuffix ? font.width(" " + suffixText) * fontScale : 0.0f;
+		float textWidthPx = baseWidthPx + suffixWidthPx;
+		float contentHalfWidthPx = Math.max(desiredPx / 2.0f, textWidthPx / 2.0f);
+		float bgHalfX = contentHalfWidthPx + padPx;
+		float bgHalfY = desiredPx / 2.0f + padPx;
+		float zBg = LABEL_BG_Z;
 
 		int bgAlpha = Mth.clamp(Math.round(labelSettings.bgAlpha * alphaMul), 0, 255);
 		if (overlap.bgAlphaOverride >= 0) {
@@ -1698,12 +1762,19 @@ public final class WaypointWorldRenderer {
 
 			int a = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
 			int argb = (a << 24) | 0xFFFFFF;
-			float x = -font.width(labelText) / 2.0f;
+			int suffixAlpha = hasDistanceSuffix ? Mth.clamp(Math.round(255.0f * alphaMul * distanceAlphaMul), 0, 255) : a;
+			int suffixArgb = (suffixAlpha << 24) | 0xFFFFFF;
+			float x = -textWidthPx / (2.0f * fontScale);
 			float y = -font.lineHeight / 2.0f;
 			float shadowOffset = fontScale <= 0.000001f ? 1.0f : (1.0f / fontScale);
 			int shadowArgb = computeShadowArgb(labelSettings, labelRgb, a);
+			int suffixShadowArgb = computeShadowArgb(labelSettings, labelRgb, suffixAlpha);
 
-			drawLabelText(font, matrices, consumers, labelText, x, y, argb, shadowArgb, shadowOffset, fontScale, LABEL_SHADOW_Z, LABEL_TEXT_Z);
+			drawLabelText(font, matrices, consumers, baseText, x, y, argb, shadowArgb, shadowOffset, fontScale, LABEL_SHADOW_Z, LABEL_TEXT_Z);
+			if (hasDistanceSuffix) {
+				float suffixX = x + (baseWidthPx / fontScale);
+				drawLabelText(font, matrices, consumers, " " + suffixText, suffixX, y, suffixArgb, suffixShadowArgb, shadowOffset, fontScale, LABEL_SHADOW_Z, LABEL_TEXT_Z);
+			}
 
 			matrices.popPose();
 		}
@@ -1996,14 +2067,14 @@ public final class WaypointWorldRenderer {
 						continue;
 					}
 					if (showDistanceForReq) {
-						int blocks = distanceToPlayerBlocks(mc, req.worldX(), req.worldY(), req.worldZ());
+						int blocks = (int) Math.round(distanceToPlayerDistance(mc, req.worldX(), req.worldY(), req.worldZ()));
 						labelText = labelText + " [" + blocks + "m]";
 					}
 					float fontScale = contentPx / Math.max(1.0f, (float) font.lineHeight);
 					float textWidthPx = font.width(labelText) * fontScale;
 					halfContentW = Math.max(halfContentW, textWidthPx / 2.0f);
 				} else if (type == Waypoint.LabelType.ICON && showDistanceForReq) {
-					int blocks = distanceToPlayerBlocks(mc, req.worldX(), req.worldY(), req.worldZ());
+					int blocks = (int) Math.round(distanceToPlayerDistance(mc, req.worldX(), req.worldY(), req.worldZ()));
 					String suffix = "[" + formatDistanceCompact(blocks) + "]";
 					float fontScale = contentPx / Math.max(1.0f, (float) font.lineHeight);
 					float distScale = 0.5f;

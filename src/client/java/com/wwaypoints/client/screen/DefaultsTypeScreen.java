@@ -39,7 +39,6 @@ public final class DefaultsTypeScreen extends Screen {
 	private EditBox fixedColor;
 	private Button showDistance;
 	private Button blockThroughWalls;
-	private Button extraOptions;
 	private Button clumpEditDefault;
 
 	private AbstractSliderButton outlineOpacity;
@@ -153,44 +152,46 @@ public final class DefaultsTypeScreen extends Screen {
 			y += btnH + gap;
 		}
 
-		extraOptions = Button.builder(Component.literal(onOff("Extra options", d.extraOptions)), b -> {
-			d.extraOptions = !d.extraOptions;
-			b.setMessage(Component.literal(onOff("Extra options", d.extraOptions)));
+		int globalOutlineOpacity = cfg != null ? cfg.outlineOpacityPercent : 100;
+		int globalFillOpacity = cfg != null ? cfg.fillOpacityPercent : 25;
+		float globalOutlineThickness = cfg != null ? cfg.outlineThickness : 2.0f;
+		float globalIconScale = cfg != null ? cfg.iconScale : 1.0f;
+
+		outlineOpacity = new PercentSlider(x, y, w, btnH, () -> d.outlineOpacityPercent, v -> {
+			d.outlineOpacityPercent = v;
 			wWaypointsClient.saveConfig();
-			init();
-		}).bounds(x, y, w, btnH).build();
-		addRenderableWidget(extraOptions);
+		}, v -> Component.literal((v < 0 ? globalOutlineOpacity : v) + "%"));
+		addRenderableWidget(outlineOpacity);
 		y += btnH + gap;
 
-		if (d.extraOptions) {
-			outlineOpacity = new PercentSlider(x, y, w, btnH, () -> d.outlineOpacityPercent, v -> {
-				d.outlineOpacityPercent = v;
-				wWaypointsClient.saveConfig();
-			}, v -> Component.literal(v < 0 ? "Default" : (v + "%")));
-			addRenderableWidget(outlineOpacity);
-			y += btnH + gap;
+		fillOpacity = new PercentSlider(x, y, w, btnH, () -> d.fillOpacityPercent, v -> {
+			d.fillOpacityPercent = v;
+			wWaypointsClient.saveConfig();
+		}, v -> Component.literal((v < 0 ? globalFillOpacity : v) + "%"));
+		addRenderableWidget(fillOpacity);
+		y += btnH + gap;
 
-			fillOpacity = new PercentSlider(x, y, w, btnH, () -> d.fillOpacityPercent, v -> {
-				d.fillOpacityPercent = v;
-				wWaypointsClient.saveConfig();
-			}, v -> Component.literal(v < 0 ? "Default" : (v + "%")));
-			addRenderableWidget(fillOpacity);
-			y += btnH + gap;
-
-			outlineThickness = new RangedFloatSlider(x, y, w, btnH, () -> d.outlineThickness != null ? d.outlineThickness : Float.NaN, v -> {
+		outlineThickness = new RangedFloatSlider(x, y, w, btnH, () -> d.outlineThickness != null ? d.outlineThickness : globalOutlineThickness, v -> {
+			if (Math.abs(v - globalOutlineThickness) < 0.001f) {
+				d.outlineThickness = null;
+			} else {
 				d.outlineThickness = v;
-				wWaypointsClient.saveConfig();
-			}, 0.0f, 10.0f, 0.5f, v -> Component.literal(Float.isNaN(v) ? "Outline Thickness: Default" : String.format(Locale.ROOT, "Outline Thickness: %.1f", v)));
-			addRenderableWidget(outlineThickness);
-			y += btnH + gap;
+			}
+			wWaypointsClient.saveConfig();
+		}, 0.0f, 10.0f, 0.5f, v -> Component.literal(String.format(Locale.ROOT, "Outline Thickness: %.1f", v)));
+		addRenderableWidget(outlineThickness);
+		y += btnH + gap;
 
-			iconScale = new RangedFloatSlider(x, y, w, btnH, () -> d.iconScale != null ? d.iconScale : Float.NaN, v -> {
+		iconScale = new RangedFloatSlider(x, y, w, btnH, () -> d.iconScale != null ? d.iconScale : globalIconScale, v -> {
+			if (Math.abs(v - globalIconScale) < 0.001f) {
+				d.iconScale = null;
+			} else {
 				d.iconScale = v;
-				wWaypointsClient.saveConfig();
-			}, 0.5f, 4.0f, 0.1f, v -> Component.literal(Float.isNaN(v) ? "Label Scale: Default" : String.format(Locale.ROOT, "Label Scale: %.1f", v)));
-			addRenderableWidget(iconScale);
-			y += btnH + gap;
-		}
+			}
+			wWaypointsClient.saveConfig();
+		}, 0.5f, 4.0f, 0.1f, v -> Component.literal(String.format(Locale.ROOT, "Label Scale: %.1f", v)));
+		addRenderableWidget(iconScale);
+		y += btnH + gap;
 
 		Button done = Button.builder(Component.literal("Done"), b -> {
 			if (this.minecraft != null) {

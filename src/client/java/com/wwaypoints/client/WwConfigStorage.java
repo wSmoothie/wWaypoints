@@ -52,10 +52,7 @@ public class WwConfigStorage {
 		migrateLegacyConfigIfNeeded();
 		Path path = getPath();
 		if (!Files.exists(path)) {
-			WwConfig cfg = new WwConfig();
-			migrateLabelDefaults(cfg);
-			applyUiScaleDefaultsFromSystem(null, cfg);
-			return cfg;
+			return createDefaultConfig();
 		}
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
@@ -114,6 +111,14 @@ public class WwConfigStorage {
 		applyLegacyFields(root, cfg);
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(root, cfg);
+		return cfg;
+	}
+
+	public static WwConfig createDefaultConfig() {
+		WwConfig cfg = new WwConfig();
+		migrateLabelDefaults(cfg);
+		applyUiScaleDefaultsFromSystem(null, cfg);
+		sanitize(cfg);
 		return cfg;
 	}
 
@@ -204,6 +209,9 @@ public class WwConfigStorage {
 		if (cfg.hopliteAutoPickAppearance != null && cfg.hopliteAutoPickAppearance.displayMode == Waypoint.DisplayMode.HIDDEN) {
 			cfg.hopliteAutoPickAppearance.displayMode = Waypoint.DisplayMode.BOTH;
 		}
+
+		// Party Link: Nick signature is forced ON (UI option removed).
+		cfg.partyLinkNickSignature = true;
 
 		sanitizeTypeDefaultEyeOffsets(cfg);
 	}
@@ -379,6 +387,10 @@ public class WwConfigStorage {
 		// Default: showDistance should be ON for new installs, but preserve explicit user choice.
 		if (!obj.has("showDistance")) {
 			cfg.showDistance = true;
+		}
+		if (!obj.has("alwaysShowDistance")) {
+			cfg.alwaysShowDistance = true;
+			shouldSave = true;
 		}
 
 		// New UI settings: if missing, apply defaults.

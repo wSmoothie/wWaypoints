@@ -96,7 +96,7 @@ public final class WwUiStyle {
 
 		String stateText = on ? "ON" : "OFF";
 		var font = Minecraft.getInstance().font;
-		int stateY = y + Math.max(0, (h - 8) / 2);
+		int stateY = y + Math.max(0, (h - font.lineHeight) / 2) + 1;
 		guiGraphics.drawCenteredString(font, Component.literal(stateText), x + w / 2, stateY, text);
 	}
 
@@ -111,7 +111,7 @@ public final class WwUiStyle {
 		int w,
 		int h,
 		float onVisual,
-		float pulse,
+		float pressDepth,
 		boolean hovered,
 		boolean active
 	) {
@@ -119,7 +119,7 @@ public final class WwUiStyle {
 			return;
 		}
 		onVisual = net.minecraft.util.Mth.clamp(onVisual, 0.0f, 1.0f);
-		pulse = net.minecraft.util.Mth.clamp(pulse, 0.0f, 1.0f);
+		pressDepth = net.minecraft.util.Mth.clamp(pressDepth, 0.0f, 1.0f);
 
 		int offBg = hovered ? 0xC05A2A2A : 0xB0522626;
 		int onBg = hovered ? 0xC0337F33 : 0xB0327A32;
@@ -135,25 +135,24 @@ public final class WwUiStyle {
 			bg = lerpArgb(offBg, onBg, onVisual);
 			text = lerpArgb(offText, onText, onVisual);
 		}
-
-		guiGraphics.fill(x, y, x + w, y + h, bg);
-		guiGraphics.renderOutline(x, y, w, h, 0x22FFFFFF);
-
-		// Subtle click/press pulse: an inner outline and faint fill. Kept minimal to avoid "button flash".
-		if (pulse > 0.0f && w > 4 && h > 4) {
-			int innerAlpha = Math.max(0, Math.min(255, Math.round(130.0f * pulse)));
-			int inner = (innerAlpha << 24) | 0xFFFFFF;
-			guiGraphics.renderOutline(x + 1, y + 1, w - 2, h - 2, inner);
-			int fillAlpha = Math.max(0, Math.min(255, Math.round(28.0f * pulse)));
-			if (fillAlpha > 0) {
-				guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, (fillAlpha << 24) | 0xFFFFFF);
-			}
+		if (pressDepth > 0.0f) {
+			bg = lerpArgb(bg, 0xFF000000, pressDepth * 0.14f);
 		}
+
+		int pressOffsetY = active ? Math.max(0, Math.min(2, Math.round(pressDepth * 1.6f))) : 0;
+		int px = x;
+		int py = y + pressOffsetY;
+		int pw = w;
+		int ph = h;
+
+		guiGraphics.fill(px, py, px + pw, py + ph, bg);
+		int border = active ? lerpArgb(0x22FFFFFF, 0x1A000000, pressDepth) : 0x22FFFFFF;
+		guiGraphics.renderOutline(px, py, pw, ph, border);
 
 		String stateText = onVisual >= 0.5f ? "ON" : "OFF";
 		var font = Minecraft.getInstance().font;
-		int stateY = y + Math.max(0, (h - 8) / 2);
-		guiGraphics.drawCenteredString(font, Component.literal(stateText), x + w / 2, stateY, text);
+		int stateY = py + Math.max(0, (ph - font.lineHeight) / 2) + 1;
+		guiGraphics.drawCenteredString(font, Component.literal(stateText), px + pw / 2, stateY, text);
 	}
 
 	private static int lerpArgb(int a, int b, float t) {

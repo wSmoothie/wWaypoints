@@ -27,6 +27,17 @@ public class WaypointManager {
 
 	public Waypoint createWaypoint(BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
 		String id = UUID.randomUUID().toString();
+		return createWaypointWithId(id, position, name, color, iconId, locked, type);
+	}
+
+	public Waypoint createWaypointWithId(String id, BlockPos position, String name, int color, String iconId, boolean locked, Waypoint.Type type) {
+		if (id == null || id.isBlank()) {
+			id = UUID.randomUUID().toString();
+		}
+		Waypoint existing = getById(id);
+		if (existing != null) {
+			return existing;
+		}
 		String safeName = name != null ? name : "";
 		Waypoint waypoint = new Waypoint(id, position, safeName, color, iconId, locked, type);
 		if (type == Waypoint.Type.GROUP) {

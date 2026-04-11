@@ -33,6 +33,10 @@ loom {
 
 }
 
+configurations {
+	proguard
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -50,6 +54,9 @@ dependencies {
 	runtimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
 	clientRuntimeOnly "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}:natives-windows"
 	include "org.lwjgl:lwjgl-tinyfd:${lwjglVersion}"
+
+	// Obfuscation toolchain
+	proguard "com.guardsquare:proguard-base:7.5.0"
 	
 }
 
@@ -122,4 +129,42 @@ tasks.register('copyRemapJarToDownloads', Copy) {
 
 tasks.register('buildJarToDownloads') {
 	dependsOn tasks.named('copyRemapJarToDownloads')
+}
+
+def obfDir = layout.buildDirectory.dir("obf")
+def obfJarName = "${project.archives_base_name}-${project.version}-obf.jar"
+def obfOutputFile = obfDir.map { it.file(obfJarName) }
+def obfReleaseJarName = "wWaypoints ${project.version} ${releaseMinecraftTag} obf.jar"
+
+tasks.register('obfuscateRemapJar', JavaExec) {
+	dependsOn tasks.named('remapJar')
+	group = "build"
+	description = "Builds an obfuscated remapped jar using ProGuard."
+	classpath = configurations.proguard
+	mainClass = "proguard.ProGuard"
+
+	inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+	inputs.file(file("proguard-rules.pro"))
+	outputs.file(obfOutputFile)
+
+	doFirst {
+		def outFile = obfOutputFile.get().asFile
+		outFile.parentFile.mkdirs()
+		args(
+			"@${file('proguard-rules.pro').absolutePath}",
+			"-injars", tasks.named('remapJar').get().archiveFile.get().asFile.absolutePath,
+			"-outjars", outFile.absolutePath
+		)
+	}
+}
+
+tasks.register('copyObfuscatedJarToDownloads', Copy) {
+	dependsOn tasks.named('obfuscateRemapJar')
+	from(obfOutputFile)
+	into downloadsDir
+	rename { obfReleaseJarName }
+}
+
+tasks.register('buildObfuscatedJarToDownloads') {
+	dependsOn tasks.named('copyObfuscatedJarToDownloads')
 }

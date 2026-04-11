@@ -92,12 +92,13 @@ public final class GlassyButton extends AbstractWidget {
 
 		var font = net.minecraft.client.Minecraft.getInstance().font;
 		int maxW = Math.max(0, w - 12);
-		int textY = y + (h - 8) / 2;
+		String rawLabel = msg.getString();
+		boolean onOffToggle = "ON".equals(rawLabel) || "OFF".equals(rawLabel);
+		int textY = y + Math.max(0, (h - font.lineHeight) / 2) + (onOffToggle ? 4 : 2);
 
 		if (font.width(msg) <= maxW) {
-			int x0 = x + (w - font.width(msg)) / 2;
 			int baseColor = active ? 0xFFFFFFFF : GlassyTheme.TEXT_SUBTLE;
-			guiGraphics.drawString(font, msg, x0, textY, baseColor, false);
+			guiGraphics.drawCenteredString(font, msg, x + w / 2, textY, baseColor);
 			return;
 		}
 

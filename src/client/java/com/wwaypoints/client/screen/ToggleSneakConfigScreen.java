@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ToggleSneakConfigScreen extends Screen {
 	private static final int PANEL_W = 520;
-	private static final int PANEL_H = 228;
+	private static final int PANEL_H = 278;
 	private static final int HEADER_H = 24;
 	private static final int PAD = 12;
 	private static final int ROW_H = 20;
@@ -27,6 +27,8 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	private GlassyToggle sneakKeybindOverridesToggle;
 	private GlassyToggle crawlIndicatorToggle;
+	private GlassyButton toggleSneakKeybindButton;
+	private boolean capturingToggleSneakKeybind;
 
 	public ToggleSneakConfigScreen(Screen parent) {
 		super(Component.literal("Toggle Sneak Improvements"));
@@ -59,10 +61,13 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 		int toggleW = 44;
 		int toggleH = 14;
-		int controlX = x + w - toggleW;
+		int buttonW = 120;
+		int controlW = Math.max(toggleW, buttonW);
+		int controlX = x + w - controlW;
+		int toggleX = controlX + controlW - toggleW;
 
 		sneakKeybindOverridesToggle = new GlassyToggle(
-			controlX,
+			toggleX,
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
 			toggleH,
@@ -76,7 +81,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		y += ROW_H + GAP + 16;
 
 		crawlIndicatorToggle = new GlassyToggle(
-			controlX,
+			toggleX,
 			y + (ROW_H - toggleH) / 2,
 			toggleW,
 			toggleH,
@@ -87,6 +92,17 @@ public final class ToggleSneakConfigScreen extends Screen {
 			}
 		);
 		addRenderableWidget(crawlIndicatorToggle);
+		y += ROW_H + GAP + 16;
+
+		toggleSneakKeybindButton = new GlassyButton(
+			controlX,
+			y,
+			controlW,
+			ROW_H,
+			toggleSneakKeybindLabel(),
+			this::beginToggleSneakKeybindCapture
+		);
+		addRenderableWidget(toggleSneakKeybindButton);
 
 		int doneW = 90;
 		GlassyButton done = new GlassyButton(panelX + panelW - PAD - doneW, panelY + panelH - PAD - ROW_H, doneW, ROW_H, Component.literal("Done"), this::closeScreen);
@@ -117,7 +133,7 @@ public final class ToggleSneakConfigScreen extends Screen {
 		int x = panelX + PAD;
 		int y = panelY + HEADER_H + PAD;
 		int w = panelW - PAD * 2;
-		int labelW = Math.max(1, w - 60);
+		int labelW = Math.max(1, w - 132);
 
 		drawSettingText(
 			guiGraphics,
@@ -136,6 +152,16 @@ public final class ToggleSneakConfigScreen extends Screen {
 			labelW,
 			"Crawl Toggle Sneak Indicator",
 			"While crawling, show a persistent \"Toggle Sneak Enabled\" indicator above the hotbar."
+		);
+		y += ROW_H + GAP + 16;
+
+		drawSettingText(
+			guiGraphics,
+			x,
+			y,
+			labelW,
+			"Toggle Sneak Keybind",
+			"Changes the key used to toggle sneak on or off. Press Esc while rebinding to clear it."
 		);
 
 		super.render(guiGraphics, mouseX, mouseY, delta);
@@ -156,6 +182,20 @@ public final class ToggleSneakConfigScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (capturingToggleSneakKeybind) {
+			if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
+				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), null);
+				stopToggleSneakKeybindCapture();
+				return true;
+			}
+			var key = wWaypointsClient.resolveInputKey(event);
+			if (key != null) {
+				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), key);
+				stopToggleSneakKeybindCapture();
+				return true;
+			}
+			return true;
+		}
 		if (event != null && event.key() == GLFW.GLFW_KEY_ESCAPE) {
 			closeScreen();
 			return true;
@@ -164,9 +204,28 @@ public final class ToggleSneakConfigScreen extends Screen {
 	}
 
 	@Override
+	public boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
+		if (capturingToggleSneakKeybind) {
+			var key = wWaypointsClient.resolveInputKey(event);
+			if (key != null) {
+				wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), key);
+				stopToggleSneakKeybindCapture();
+				return true;
+			}
+			return true;
+		}
+		return super.keyReleased(event);
+	}
+
+	@Override
 	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 		if (event != null) {
 			event = new net.minecraft.client.input.MouseButtonEvent(event.x() / screenScale, event.y() / screenScale, event.buttonInfo());
+		}
+		if (capturingToggleSneakKeybind && event != null) {
+			wWaypointsClient.rebindKeyMapping(wWaypointsClient.getToggleSneakKey(), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(event.button()));
+			stopToggleSneakKeybindCapture();
+			return true;
 		}
 		return super.mouseClicked(event, doubleClick);
 	}
@@ -202,5 +261,27 @@ public final class ToggleSneakConfigScreen extends Screen {
 		if (mc != null) {
 			mc.setScreen(parent);
 		}
+	}
+
+	private void beginToggleSneakKeybindCapture() {
+		this.setFocused(null);
+		capturingToggleSneakKeybind = true;
+		if (toggleSneakKeybindButton != null) {
+			toggleSneakKeybindButton.setMessage(toggleSneakKeybindLabel());
+		}
+	}
+
+	private void stopToggleSneakKeybindCapture() {
+		capturingToggleSneakKeybind = false;
+		if (toggleSneakKeybindButton != null) {
+			toggleSneakKeybindButton.setMessage(toggleSneakKeybindLabel());
+		}
+	}
+
+	private Component toggleSneakKeybindLabel() {
+		if (capturingToggleSneakKeybind) {
+			return Component.literal("> Press key <");
+		}
+		return wWaypointsClient.getKeybindDisplayLabel(wWaypointsClient.getToggleSneakKey());
 	}
 }

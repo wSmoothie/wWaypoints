@@ -140,7 +140,15 @@ public final class WaypointIcons {
 	}
 
 	public static void renderIcon(GuiGraphics guiGraphics, String iconId, int x, int y, int size) {
+		renderIcon(guiGraphics, iconId, x, y, size, 0xFFFFFFFF);
+	}
+
+	public static void renderIcon(GuiGraphics guiGraphics, String iconId, int x, int y, int size, int argb) {
 		if (guiGraphics == null) {
+			return;
+		}
+		int alpha = (argb >>> 24) & 0xFF;
+		if (alpha <= 0) {
 			return;
 		}
 		Identifier tex = texture(iconId);
@@ -164,10 +172,16 @@ public final class WaypointIcons {
 				}
 			}
 			// Ensure pixel-art textures remain crisp (no blurred scaling).
-			blitNearest(guiGraphics, Minecraft.getInstance(), tex, x, y, size, size, 0xFFFFFFFF);
+			blitNearest(guiGraphics, Minecraft.getInstance(), tex, x, y, size, size, argb);
 			return;
 		}
 		ItemStack stack = stack(iconId);
+		if (alpha < 255) {
+			// GUI item renders do not expose a stable alpha pipeline in this runtime.
+			// Row fade masking is applied by the caller to keep transitions visually in sync.
+			guiGraphics.renderItem(stack, x, y);
+			return;
+		}
 		// Prefer the GUI item render context so block icons consistently render as the 3D/isometric GUI model
 		// (instead of occasionally falling back to a flat sprite).
 		Minecraft mc = Minecraft.getInstance();
