@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public final class NumericInputScreen extends Screen {
+public final class NumericInputScreen extends CompatScreen {
 	private static final int PANEL_W = 360;
 	private static final int PANEL_H = 152;
 	private static final int PAD = 10;
@@ -38,6 +38,7 @@ public final class NumericInputScreen extends Screen {
 	private EditBox field;
 	private GlassyButton okButton;
 	private String error;
+	private boolean normalizingField;
 
 	public NumericInputScreen(
 		Screen parent,
@@ -120,10 +121,11 @@ public final class NumericInputScreen extends Screen {
 		field.setValue(initialValue);
 		field.setFocused(true);
 		field.setCursorPosition(field.getValue().length());
-		if (filter != null) {
-			field.setFilter(filter::test);
-		}
-		field.setResponder(s -> validateAndUpdate());
+		field.setResponder(s -> {
+			if (!normalizeField(field, s)) {
+				validateAndUpdate();
+			}
+		});
 		addRenderableWidget(field);
 		setFocused(field);
 
@@ -161,6 +163,41 @@ public final class NumericInputScreen extends Screen {
 		if (okButton != null) {
 			okButton.active = (error == null);
 		}
+	}
+
+	private boolean normalizeField(EditBox target, String value) {
+		if (normalizingField || target == null || filter == null || value == null) {
+			return false;
+		}
+		String normalized = normalizeFilteredValue(value);
+		if (normalized.equals(value)) {
+			return false;
+		}
+		normalizingField = true;
+		try {
+			int cursor = target.getCursorPosition();
+			target.setValue(normalized);
+			target.setCursorPosition(Math.min(cursor, normalized.length()));
+		} finally {
+			normalizingField = false;
+		}
+		validateAndUpdate();
+		return true;
+	}
+
+	private String normalizeFilteredValue(String value) {
+		if (filter == null || value == null || filter.test(value)) {
+			return value;
+		}
+		StringBuilder filteredValue = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			String candidate = filteredValue.toString() + c;
+			if (filter.test(candidate)) {
+				filteredValue.append(c);
+			}
+		}
+		return filteredValue.toString();
 	}
 
 	private void apply() {

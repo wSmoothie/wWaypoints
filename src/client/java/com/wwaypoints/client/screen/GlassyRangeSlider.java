@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
-public final class GlassyRangeSlider extends AbstractWidget {
+public final class GlassyRangeSlider extends CompatAbstractWidget {
 	private enum Handle {
 		START,
 		END

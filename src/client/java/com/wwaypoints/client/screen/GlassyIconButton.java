@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.Supplier;
 
-public final class GlassyIconButton extends AbstractWidget {
+public final class GlassyIconButton extends CompatAbstractWidget {
 	private final Runnable onPress;
 	private final Supplier<String> iconIdSupplier;
 	private final Supplier<Component> labelSupplier;

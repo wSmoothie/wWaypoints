@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
-public final class RangeInputScreen extends Screen {
+public final class RangeInputScreen extends CompatScreen {
 	private static final int PANEL_W = 360;
 	private static final int PANEL_H = 196;
 	private static final int PAD = 10;
@@ -41,6 +41,7 @@ public final class RangeInputScreen extends Screen {
 	private EditBox endField;
 	private GlassyButton okButton;
 	private String error;
+	private boolean normalizingFields;
 
 	public RangeInputScreen(
 		Screen parent,
@@ -88,18 +89,20 @@ public final class RangeInputScreen extends Screen {
 
 		startField = new EditBox(this.font, panelX + pad, panelY + 52, panelW - pad * 2, btnH, Component.literal("Start"));
 		startField.setValue(initialStart);
-		if (filter != null) {
-			startField.setFilter(filter::test);
-		}
-		startField.setResponder(s -> validateAndUpdate());
+		startField.setResponder(s -> {
+			if (!normalizeField(startField, s)) {
+				validateAndUpdate();
+			}
+		});
 		addRenderableWidget(startField);
 
 		endField = new EditBox(this.font, panelX + pad, panelY + 96, panelW - pad * 2, btnH, Component.literal("End"));
 		endField.setValue(initialEnd);
-		if (filter != null) {
-			endField.setFilter(filter::test);
-		}
-		endField.setResponder(s -> validateAndUpdate());
+		endField.setResponder(s -> {
+			if (!normalizeField(endField, s)) {
+				validateAndUpdate();
+			}
+		});
 		addRenderableWidget(endField);
 
 		startField.setFocused(true);
@@ -142,6 +145,41 @@ public final class RangeInputScreen extends Screen {
 		if (okButton != null) {
 			okButton.active = (error == null);
 		}
+	}
+
+	private boolean normalizeField(EditBox target, String value) {
+		if (normalizingFields || target == null || filter == null || value == null) {
+			return false;
+		}
+		String normalized = normalizeFilteredValue(value);
+		if (normalized.equals(value)) {
+			return false;
+		}
+		normalizingFields = true;
+		try {
+			int cursor = target.getCursorPosition();
+			target.setValue(normalized);
+			target.setCursorPosition(Math.min(cursor, normalized.length()));
+		} finally {
+			normalizingFields = false;
+		}
+		validateAndUpdate();
+		return true;
+	}
+
+	private String normalizeFilteredValue(String value) {
+		if (filter == null || value == null || filter.test(value)) {
+			return value;
+		}
+		StringBuilder filteredValue = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			String candidate = filteredValue.toString() + c;
+			if (filter.test(candidate)) {
+				filteredValue.append(c);
+			}
+		}
+		return filteredValue.toString();
 	}
 
 	private void apply() {

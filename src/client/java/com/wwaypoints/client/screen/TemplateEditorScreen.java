@@ -16,7 +16,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TemplateEditorScreen extends Screen {
+public final class TemplateEditorScreen extends CompatScreen {
 	private static final int PANEL_W = 520;
 	private static final int PANEL_H = 320;
 	private static final int PAD = 10;

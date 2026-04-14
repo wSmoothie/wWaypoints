@@ -19,15 +19,15 @@ import com.wwaypoints.client.screen.PartyLinkEnableConfirmScreen;
 import com.wwaypoints.client.mixin.RenderSetupAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
@@ -521,6 +521,23 @@ public class wWaypointsClient implements ClientModInitializer {
 		guiGraphics.drawString(mc.font, text, x, y, 0xFF9A9A9A, false);
 	}
 
+	private static void displayClientMessage(Minecraft mc, Component message, boolean actionBar) {
+		if (mc == null || message == null) {
+			return;
+		}
+		if (mc.getChatListener() != null) {
+			if (actionBar) {
+				mc.getChatListener().handleOverlay(message);
+			} else {
+				mc.getChatListener().handleSystemMessage(message, false);
+			}
+			return;
+		}
+		if (mc.player != null) {
+			mc.player.sendSystemMessage(message);
+		}
+	}
+
 	public static KeyMapping getCreateWaypointKey() {
 		return createWaypointKey;
 	}
@@ -846,9 +863,9 @@ public class wWaypointsClient implements ClientModInitializer {
 		WaypointTemplates.load();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			var addRoot = ClientCommandManager.literal(CHAT_ADD_COMMAND);
+			var addRoot = ClientCommands.literal(CHAT_ADD_COMMAND);
 
-			addRoot = addRoot.then(ClientCommandManager.literal("autopick")
+			addRoot = addRoot.then(ClientCommands.literal("autopick")
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -856,7 +873,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					}
 					BlockPos pos = mc.player.blockPosition();
 					if (waypointManager.isOccupied(pos)) {
-						mc.player.displayClientMessage(Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
+						displayClientMessage(mc, Component.literal("wWaypoints: Block is already occupied by a waypoint."), true);
 						return 0;
 					}
 					Waypoint created = waypointManager.createWaypoint(pos, "AutoPick Test", AUTO_PICK_COLOR_BROWN, autoPickIconId(), false, Waypoint.Type.NORMAL);
@@ -864,13 +881,13 @@ public class wWaypointsClient implements ClientModInitializer {
 					applyHopliteAppearance(created, getConfig().hopliteAutoPickAppearance);
 					created.setDeleteOnArrivalOverride(false);
 					saveWaypoints();
-					mc.player.displayClientMessage(Component.literal("wWaypoints: Created AutoPick test waypoint."), true);
+					displayClientMessage(mc, Component.literal("wWaypoints: Created AutoPick test waypoint."), true);
 					return 1;
 				})
 			);
 
-			addRoot = addRoot.then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
-				.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+			addRoot = addRoot.then(ClientCommands.argument("x", IntegerArgumentType.integer())
+				.then(ClientCommands.argument("z", IntegerArgumentType.integer())
 					.executes(ctx -> {
 						int x = IntegerArgumentType.getInteger(ctx, "x");
 						int z = IntegerArgumentType.getInteger(ctx, "z");
@@ -882,8 +899,8 @@ public class wWaypointsClient implements ClientModInitializer {
 						return 1;
 					})
 				)
-				.then(ClientCommandManager.argument("y", IntegerArgumentType.integer())
-					.then(ClientCommandManager.argument("z", IntegerArgumentType.integer())
+				.then(ClientCommands.argument("y", IntegerArgumentType.integer())
+					.then(ClientCommands.argument("z", IntegerArgumentType.integer())
 						.executes(ctx -> {
 							int x = IntegerArgumentType.getInteger(ctx, "x");
 							int y = IntegerArgumentType.getInteger(ctx, "y");
@@ -897,9 +914,9 @@ public class wWaypointsClient implements ClientModInitializer {
 
 			var addNode = dispatcher.register(addRoot);
 			// Common typo alias (so "/add_add ..." still works).
-			dispatcher.register(ClientCommandManager.literal("add_add").redirect(addNode));
+			dispatcher.register(ClientCommands.literal("add_add").redirect(addNode));
 
-			dispatcher.register(ClientCommandManager.literal("coords")
+			dispatcher.register(ClientCommands.literal("coords")
 				.executes(ctx -> {
 					Minecraft mc = Minecraft.getInstance();
 					if (mc.level == null || mc.player == null) {
@@ -909,7 +926,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					mc.player.connection.sendChat(pos.getX() + " " + pos.getY() + " " + pos.getZ());
 					return 1;
 				})
-				.then(ClientCommandManager.argument("player", StringArgumentType.word())
+				.then(ClientCommands.argument("player", StringArgumentType.word())
 					.suggests((ctx, builder) -> {
 						Minecraft mc = Minecraft.getInstance();
 						if (mc != null && mc.getConnection() != null) {
@@ -936,7 +953,7 @@ public class wWaypointsClient implements ClientModInitializer {
 						mc.player.connection.sendCommand("msg " + player + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
 						return 1;
 					})
-					.then(ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+					.then(ClientCommands.argument("rest", StringArgumentType.greedyString())
 						.executes(ctx -> {
 							sendChat(Component.literal("Usage: /coords or /coords <player>"));
 							return 0;
@@ -945,36 +962,36 @@ public class wWaypointsClient implements ClientModInitializer {
 				)
 			);
 
-			dispatcher.register(ClientCommandManager.literal("wparty")
-				.then(ClientCommandManager.literal("start")
+			dispatcher.register(ClientCommands.literal("wparty")
+				.then(ClientCommands.literal("start")
 					.executes(ctx -> {
 						partyLinkSync.startSession(Minecraft.getInstance());
 						return 1;
 					}))
-				.then(ClientCommandManager.literal("invite")
+				.then(ClientCommands.literal("invite")
 					.executes(ctx -> {
 						partyLinkSync.inviteParty(Minecraft.getInstance());
 						return 1;
 					}))
-				.then(ClientCommandManager.literal("stop")
+				.then(ClientCommands.literal("stop")
 					.executes(ctx -> {
 						partyLinkSync.stopSession(Minecraft.getInstance());
 						return 1;
 					}))
 			);
 
-			dispatcher.register(ClientCommandManager.literal("partylink")
-				.then(ClientCommandManager.literal("start")
+			dispatcher.register(ClientCommands.literal("partylink")
+				.then(ClientCommands.literal("start")
 					.executes(ctx -> {
 						partyLinkSync.startSession(Minecraft.getInstance());
 						return 1;
 					}))
-				.then(ClientCommandManager.literal("invite")
+				.then(ClientCommands.literal("invite")
 					.executes(ctx -> {
 						partyLinkSync.inviteParty(Minecraft.getInstance());
 						return 1;
 					}))
-				.then(ClientCommandManager.literal("stop")
+				.then(ClientCommands.literal("stop")
 					.executes(ctx -> {
 						partyLinkSync.stopSession(Minecraft.getInstance());
 						return 1;
@@ -984,10 +1001,12 @@ public class wWaypointsClient implements ClientModInitializer {
 
 		WaypointWorldRenderer.register(waypointManager, () -> config);
 		// Render after entities so we are still inside vanilla's main BufferSource lifetime (text/icon layers flush correctly).
-		WorldRenderEvents.AFTER_ENTITIES.register(WaypointWorldRenderer::renderAfterEntities);
+		LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(WaypointWorldRenderer::renderAfterEntities);
 		// Labels render in screen-space HUD overlay (not world geometry).
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> WaypointOverlayLabelRenderer.render(guiGraphics, tickDelta, waypointManager, getConfig()));
-		HudRenderCallback.EVENT.register((guiGraphics, tickDelta) -> renderToggleSneakIndicator(guiGraphics));
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("wwaypoints", "waypoint_overlay"),
+			(extractor, tickDelta) -> WaypointOverlayLabelRenderer.render(new GuiGraphics(extractor), tickDelta, waypointManager, getConfig()));
+		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("wwaypoints", "toggle_sneak_indicator"),
+			(extractor, tickDelta) -> renderToggleSneakIndicator(new GuiGraphics(extractor)));
 
 		UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
 			try {
@@ -998,26 +1017,26 @@ public class wWaypointsClient implements ClientModInitializer {
 		});
 
 		// Register keybinds
-		createWaypointKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		createWaypointKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.create_waypoint",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_N,
 			KEY_CATEGORY
 		));
-		openWaypointMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		openWaypointMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.open_menu",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_M,
 			KEY_CATEGORY
 		));
-		openWaypointSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		openWaypointSettingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.open_settings",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
 		int sneakOrder = resolveVanillaSneakOrder();
-		toggleSneakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		toggleSneakKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.toggle_sneak",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
@@ -1025,20 +1044,20 @@ public class wWaypointsClient implements ClientModInitializer {
 			sneakOrder
 		));
 
-		hideWaypointsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		hideWaypointsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.hide_waypoints",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY
 		));
 
-		clearUnlockedKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		clearUnlockedKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.clear_unlocked",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
 		));
-		signGuiPopupToggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+		signGuiPopupToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.wwaypoints.sign_gui_popup_toggle",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
@@ -1143,9 +1162,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			// Handle open menu keybind
 			while (openWaypointMenuKey.consumeClick()) {
 				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
+					displayClientMessage(client, Component.literal("wWaypoints: Join a world first."), false);
 					continue;
 				}
 				try {
@@ -1178,9 +1195,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 			while (openWaypointSettingsKey.consumeClick()) {
 				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
+					displayClientMessage(client, Component.literal("wWaypoints: Join a world first."), false);
 					continue;
 				}
 				try {
@@ -1213,7 +1228,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
 					// Single-line "subtitle-style" feedback (actionbar), no title/subtitle overlay.
 					if (client.player != null) {
-						client.player.displayClientMessage(styled, true);
+						displayClientMessage(client, styled, true);
 					} else {
 						client.gui.setOverlayMessage(styled, false);
 					}
@@ -1231,7 +1246,7 @@ public class wWaypointsClient implements ClientModInitializer {
 					Component msg = Component.literal("Sign GUI Popup: " + (cfg.signGuiPopup ? "ON" : "OFF"));
 					Component styled = msg.copy().withStyle(ChatFormatting.GRAY).withStyle(ChatFormatting.ITALIC);
 					if (client.player != null) {
-						client.player.displayClientMessage(styled, true);
+						displayClientMessage(client, styled, true);
 					} else {
 						client.gui.setOverlayMessage(styled, false);
 					}
@@ -1241,9 +1256,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			// Handle clear unlocked keybind
 			while (clearUnlockedKey.consumeClick()) {
 				if (client.player == null || client.level == null) {
-					if (client.gui != null && client.gui.getChat() != null) {
-						client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
-					}
+					displayClientMessage(client, Component.literal("wWaypoints: Join a world first."), false);
 					continue;
 				}
 
@@ -1264,9 +1277,7 @@ public class wWaypointsClient implements ClientModInitializer {
 							int before = waypointManager.getWaypoints().size();
 							waypointManager.clearUnlocked();
 							saveWaypoints();
-							if (mc.gui != null && mc.gui.getChat() != null) {
-								mc.gui.getChat().addMessage(Component.literal("wWaypoints: Cleared unlocked waypoints."));
-							}
+							displayClientMessage(mc, Component.literal("wWaypoints: Cleared unlocked waypoints."), false);
 						}
 					}
 					mc.setScreen(prev);
@@ -2330,12 +2341,12 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (mc.gui != null) {
 			mc.gui.setOverlayMessage(styled, false);
 			if (mc.gui.getChat() != null) {
-				mc.gui.getChat().addMessage(Component.literal("wWaypoints: ").append(styled));
+				displayClientMessage(mc, Component.literal("wWaypoints: ").append(styled), false);
 			}
 		}
 		if (mc.player != null) {
 			// Also show in actionbar for in-world usage.
-			mc.player.displayClientMessage(styled, true);
+			displayClientMessage(mc, styled, true);
 		}
 	}
 
@@ -3905,7 +3916,7 @@ public class wWaypointsClient implements ClientModInitializer {
 	private static QuickWaypointTapResult handleQuickWaypointTap(Minecraft client, BlockPos pos) {
 		if (client == null || client.player == null || client.level == null) {
 			if (client != null && client.gui != null && client.gui.getChat() != null) {
-				client.gui.getChat().addMessage(Component.literal("wWaypoints: Join a world first."));
+				displayClientMessage(client, Component.literal("wWaypoints: Join a world first."), false);
 			}
 			return QuickWaypointTapResult.NONE;
 		}
@@ -3925,7 +3936,7 @@ public class wWaypointsClient implements ClientModInitializer {
 			}
 			if (existing.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
-					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+					displayClientMessage(client, Component.literal("wWaypoints: Waypoint is locked."), false);
 				}
 				return QuickWaypointTapResult.LOCKED;
 			}
@@ -3972,7 +3983,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		if (openClump != null) {
 			if (openClump.isLocked()) {
 				if (client.gui != null && client.gui.getChat() != null) {
-					client.gui.getChat().addMessage(Component.literal("wWaypoints: Waypoint is locked."));
+					displayClientMessage(client, Component.literal("wWaypoints: Waypoint is locked."), false);
 				}
 				return QuickWaypointTapResult.LOCKED;
 			}
@@ -4116,7 +4127,7 @@ public class wWaypointsClient implements ClientModInitializer {
 		} catch (Throwable t) {
 			LOGGER.error("Quick waypoint tap failed", t);
 			if (client != null && client.gui != null && client.gui.getChat() != null) {
-				client.gui.getChat().addMessage(Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."));
+				displayClientMessage(client, Component.literal("wWaypoints: Quick create failed. Reopen the client and try again."), false);
 			}
 			return QuickWaypointTapResult.NONE;
 		}
@@ -4427,9 +4438,7 @@ public class wWaypointsClient implements ClientModInitializer {
 
 	private static void sendChat(Component message) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.gui != null && mc.gui.getChat() != null) {
-			mc.gui.getChat().addMessage(message);
-		}
+		displayClientMessage(mc, message, false);
 	}
 
 	private static void openPartyLinkEnablePrompt() {

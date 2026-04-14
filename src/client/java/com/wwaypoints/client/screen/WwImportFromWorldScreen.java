@@ -22,7 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-public final class WwImportFromWorldScreen extends Screen {
+public final class WwImportFromWorldScreen extends CompatScreen {
 	private enum SourceKind { SINGLEPLAYER, MULTIPLAYER }
 
 	private record WorldEntry(SourceKind kind, String worldId, String title, String subtitle, int waypointCount) {}

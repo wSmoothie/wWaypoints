@@ -7,8 +7,6 @@
     "BlockItemInvoker",
     "ClientPacketListenerSignGuiMixin",
     "ClientInputAccessor",
-    "GameRendererAccessor",
-    "GuiGraphicsAccessor",
     "GuiHiddenPotionEffectsMixin",
     "GuiRendererItemAtlasSizeMixin",
     "GuiRendererItemAlphaMixin",

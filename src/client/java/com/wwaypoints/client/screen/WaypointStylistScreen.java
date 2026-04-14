@@ -29,7 +29,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class WaypointStylistScreen extends Screen {
+public final class WaypointStylistScreen extends CompatScreen {
 	private static final int TEXT_MUTED = 0xFFBFC7D0;
 	private static final int TEXT_SUBTLE = 0xFF8FA0B3;
 	private static final int PANEL_BG = 0x50000000;
@@ -891,7 +891,7 @@ public final class WaypointStylistScreen extends Screen {
 		return raw.substring(0, Math.max(1, i));
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends CompatSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 
@@ -960,7 +960,7 @@ public final class WaypointStylistScreen extends Screen {
 		}
 	}
 
-	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
+	private static final class WaypointScaleExponentSlider extends CompatSliderButton {
 		private static final double UI_MIN = 0.01;
 		private static final double UI_MAX = 0.60;
 		private static final double LN_MIN = Math.log(UI_MIN);
@@ -1072,7 +1072,7 @@ public final class WaypointStylistScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;

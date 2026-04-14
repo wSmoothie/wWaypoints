@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 
-public final class HsvColorPickerScreen extends Screen {
+public final class HsvColorPickerScreen extends CompatScreen {
 	private final Screen parent;
 	private final IntConsumer onPicked;
 

@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public final class GlassyIntSlider extends AbstractSliderButton {
+public final class GlassyIntSlider extends CompatSliderButton {
 	private final IntSupplier getter;
 	private final IntConsumer setter;
 	private final int min;

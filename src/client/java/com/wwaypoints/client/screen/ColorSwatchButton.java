@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.IntSupplier;
 
-public final class ColorSwatchButton extends AbstractWidget {
+public final class ColorSwatchButton extends CompatAbstractWidget {
 	private final IntSupplier rgbSupplier;
 	private final Runnable onPress;
 

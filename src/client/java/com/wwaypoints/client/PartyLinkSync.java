@@ -5951,7 +5951,7 @@ private static String normalizePlayerToken(String raw) {
 				.withColor(ChatFormatting.RED)
 				.withClickEvent(new ClickEvent.RunCommand("/wparty stop"))
 				.withHoverEvent(new HoverEvent.ShowText(Component.literal("Hide Party Link prompts for this session"))));
-		mc.player.displayClientMessage(prefix.append(body).append(start).append(nevermind), false);
+		displayClientMessage(prefix.append(body).append(start).append(nevermind));
 	}
 
 	private void handleSyncChunk(String[] parts, String frameType, long now) {
@@ -10663,10 +10663,9 @@ private static String normalizePlayerToken(String raw) {
 		logEvent("VIP_FAST disabled for session reason=" + reason);
 		Minecraft mc = Minecraft.getInstance();
 		if (payloadProgressEnabled() && mc != null && mc.player != null) {
-			mc.player.displayClientMessage(
+			displayClientMessage(
 				Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-					.append(Component.literal("VIP fast disabled (spam risk)").withStyle(ChatFormatting.GOLD)),
-				true
+					.append(Component.literal("VIP fast disabled (spam risk)").withStyle(ChatFormatting.GOLD))
 			);
 		}
 	}
@@ -11007,10 +11006,9 @@ private static String normalizePlayerToken(String raw) {
 			return;
 		}
 		String text = "Sending " + (ctx != null && !ctx.isBlank() ? ctx.toLowerCase(Locale.ROOT) : "update") + " 1/1 (0s)";
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 	}
 
@@ -13332,11 +13330,19 @@ private static String normalizePlayerToken(String raw) {
 		}
 		Component line = Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
 			.append(Component.literal(msg).withStyle(ChatFormatting.GRAY));
-		if (mc.gui != null && mc.gui.getChat() != null) {
-			mc.gui.getChat().addMessage(line);
+		displayClientMessage(line);
+	}
+
+	private static void displayClientMessage(Component line) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || line == null) {
 			return;
 		}
-		mc.player.displayClientMessage(line, false);
+		if (mc.getChatListener() != null) {
+			mc.getChatListener().handleSystemMessage(line, false);
+			return;
+		}
+		mc.player.sendSystemMessage(line);
 	}
 
 	private void logEvent(String text) {
@@ -14218,10 +14224,9 @@ private static String normalizePlayerToken(String raw) {
 		String text = done
 			? (prefix + ctx + " complete (" + controlProgressTotalChunks + "/" + controlProgressTotalChunks + ")")
 			: (prefix + ctx + " " + sent + "/" + controlProgressTotalChunks + " payloads (" + etaText + ")");
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 	}
 
@@ -14245,10 +14250,9 @@ private static String normalizePlayerToken(String raw) {
 		String text = done
 			? (prefix + ctx + " complete (" + progressTotalChunks + "/" + progressTotalChunks + ")")
 			: (prefix + ctx + " " + sent + "/" + progressTotalChunks + " payloads (" + etaText + ")");
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 	}
 
@@ -14288,10 +14292,9 @@ private static String normalizePlayerToken(String raw) {
 		if (rateLimited) {
 			text = "Rate-limited " + inflight + "/" + inflight + " (" + etaText + ")";
 		}
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 	}
 
@@ -14323,10 +14326,9 @@ private static String normalizePlayerToken(String raw) {
 		String text = rxProgressDone
 			? ("Received " + rxProgressTotalChunks + "/" + rxProgressTotalChunks + " payloads from " + rxProgressContext)
 			: ("Receiving " + seen + "/" + rxProgressTotalChunks + " payloads from " + rxProgressContext + " (" + etaText + ")");
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 	}
 
@@ -16683,10 +16685,9 @@ private static boolean decodeCompressedOffsetToken(String token, List<BlockPos> 
 				text = "Syncing... waiting for linked members (" + etaText + ")";
 			}
 		}
-		mc.player.displayClientMessage(
+		displayClientMessage(
 			Component.literal("[Party Link] ").withStyle(style -> style.withColor(PARTY_LINK_CHAT_COLOR))
-				.append(Component.literal(text).withStyle(ChatFormatting.GRAY)),
-			true
+				.append(Component.literal(text).withStyle(ChatFormatting.GRAY))
 		);
 		return true;
 	}

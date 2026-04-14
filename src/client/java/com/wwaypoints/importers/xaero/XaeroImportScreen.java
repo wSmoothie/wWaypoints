@@ -2,6 +2,7 @@ package com.wwaypoints.importers.xaero;
 
 import com.wwaypoints.client.WwConfig;
 import com.wwaypoints.client.WwUiScale;
+import com.wwaypoints.client.screen.CompatScreen;
 import com.wwaypoints.client.screen.GlassyButton;
 import com.wwaypoints.client.screen.GlassyDropdown;
 import com.wwaypoints.client.screen.GlassyTheme;
@@ -20,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
-public final class XaeroImportScreen extends Screen {
+public final class XaeroImportScreen extends CompatScreen {
 	private static final int HEADER_H = 24;
 	private static final int PAD = 12;
 	private static final int ROW_H = 20;

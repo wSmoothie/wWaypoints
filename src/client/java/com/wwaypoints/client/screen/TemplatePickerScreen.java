@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TemplatePickerScreen extends Screen {
+public final class TemplatePickerScreen extends CompatScreen {
 	private static final int PANEL_W = 420;
 	private static final int PANEL_H = 280;
 	private static final int PAD = 10;

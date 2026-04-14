@@ -20,7 +20,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public class WwDebugLabelsScreen extends Screen {
+public class WwDebugLabelsScreen extends CompatScreen {
 	private static final int ACCENT = 0xFF4C9AFF;
 	private static final int ACCENT_DIM = 0x804C9AFF;
 	private static final int TEXT_MUTED = 0xFFBFC7D0;
@@ -392,7 +392,7 @@ public class WwDebugLabelsScreen extends Screen {
 		return Math.max(0, Math.min(100, value));
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends CompatSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 
@@ -461,7 +461,7 @@ public class WwDebugLabelsScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;

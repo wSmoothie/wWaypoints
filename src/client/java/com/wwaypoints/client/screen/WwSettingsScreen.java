@@ -53,7 +53,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
-public class WwSettingsScreen extends Screen {
+public class WwSettingsScreen extends CompatScreen {
 	private static final int ACCENT = GlassyTheme.ACCENT;
 	private static final int ACCENT_DIM = GlassyTheme.ACCENT_DIM;
 	private static final int TEXT_MUTED = GlassyTheme.TEXT_MUTED;
@@ -172,6 +172,7 @@ public class WwSettingsScreen extends Screen {
 	private int contentMaxScroll;
 	private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
 	private final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
+	private final Map<AbstractWidget, java.util.function.BooleanSupplier> contentActiveSuppliers = new IdentityHashMap<>();
 	private Page lastPage = Page.GENERAL;
 	private AbstractWidget fixedResetButton;
 	private AbstractWidget fixedDoneButton;
@@ -297,6 +298,7 @@ public class WwSettingsScreen extends Screen {
 		keybindButtons.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
+		contentActiveSuppliers.clear();
 		sidebarRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
@@ -491,7 +493,7 @@ public class WwSettingsScreen extends Screen {
 				continue;
 			}
 			if (child instanceof Renderable r) {
-				r.render(guiGraphics, mx, my, delta);
+				r.extractRenderState(guiGraphics.extractor(), mx, my, delta);
 			}
 		}
 
@@ -509,7 +511,7 @@ public class WwSettingsScreen extends Screen {
 			for (var child : this.children()) {
 				if (child instanceof AbstractWidget w && stylistLeftScrollBaseYByWidget.containsKey(w)) {
 					if (child instanceof Renderable r) {
-						r.render(guiGraphics, mx, my, delta);
+						r.extractRenderState(guiGraphics.extractor(), mx, my, delta);
 					}
 				}
 			}
@@ -524,7 +526,7 @@ public class WwSettingsScreen extends Screen {
 			for (var child : this.children()) {
 				if (child instanceof AbstractWidget w && contentBaseY.containsKey(w)) {
 					if (child instanceof Renderable r) {
-						r.render(guiGraphics, mx, my, delta);
+						r.extractRenderState(guiGraphics.extractor(), mx, my, delta);
 					}
 				}
 			}
@@ -818,15 +820,15 @@ public class WwSettingsScreen extends Screen {
 		}
 
 		@Override
-		public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-			if (guiGraphics == null || textYOffset == 0) {
-				super.renderWidget(guiGraphics, mouseX, mouseY, delta);
+		public void extractWidgetRenderState(net.minecraft.client.gui.GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+			if (extractor == null || textYOffset == 0) {
+				super.extractWidgetRenderState(extractor, mouseX, mouseY, delta);
 				return;
 			}
-			guiGraphics.pose().pushMatrix();
-			guiGraphics.pose().translate(0.0f, (float) textYOffset);
-			super.renderWidget(guiGraphics, mouseX, mouseY, delta);
-			guiGraphics.pose().popMatrix();
+			extractor.pose().pushMatrix();
+			extractor.pose().translate(0.0f, (float) textYOffset);
+			super.extractWidgetRenderState(extractor, mouseX, mouseY, delta);
+			extractor.pose().popMatrix();
 		}
 	}
 
@@ -1015,6 +1017,7 @@ public class WwSettingsScreen extends Screen {
 		keybindButtons.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
+		contentActiveSuppliers.clear();
 		sidebarRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
@@ -3829,9 +3832,23 @@ public class WwSettingsScreen extends Screen {
 			w.setY(ny);
 			boolean visible = ny + w.getHeight() >= contentTop && ny <= contentBottom;
 			w.visible = visible;
-			boolean baseActive = contentBaseActive.getOrDefault(w, Boolean.TRUE);
+			java.util.function.BooleanSupplier activeSupplier = contentActiveSuppliers.get(w);
+			boolean baseActive = activeSupplier != null
+				? activeSupplier.getAsBoolean()
+				: contentBaseActive.getOrDefault(w, Boolean.TRUE);
 			w.active = visible && baseActive;
 		}
+	}
+
+	private void bindContentActive(AbstractWidget widget, java.util.function.BooleanSupplier activeSupplier) {
+		if (widget == null) {
+			return;
+		}
+		if (activeSupplier == null) {
+			contentActiveSuppliers.remove(widget);
+			return;
+		}
+		contentActiveSuppliers.put(widget, activeSupplier);
 	}
 
 	private int addHeader(int y, String text) {
@@ -4042,24 +4059,15 @@ public class WwSettingsScreen extends Screen {
 		int buttonW = Math.max(54, Math.min(96, (controlX + controlW) - buttonX));
 		int labelX = innerX;
 
-		final GlassyButton[] buttonRef = new GlassyButton[1];
-		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, v -> {
-			if (setter != null) {
-				setter.accept(v);
-			}
-			GlassyButton linkedButton = buttonRef[0];
-			if (linkedButton != null) {
-				linkedButton.active = enabled && getter != null && getter.getAsBoolean();
-			}
-		});
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 
 		GlassyButton btn = new GlassyButton(buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {
 		});
 		btn.active = enabled && getter.getAsBoolean();
-		buttonRef[0] = btn;
 		addRenderableWidget(btn);
+		bindContentActive(btn, () -> enabled && getter.getAsBoolean());
 
 		searchRowTextAllowed = true;
 		int extra = addRowText(y, label, description, labelX, labelW, rowH);
@@ -5054,7 +5062,7 @@ public class WwSettingsScreen extends Screen {
 		return Math.max(0, Math.min(100, value));
 	}
 
-	private static final class DefaultPercentSlider extends AbstractSliderButton {
+	private static final class DefaultPercentSlider extends CompatSliderButton {
 		private final IntSupplier getter;
 		private final IntSupplier defaultValue;
 		private final IntConsumer setter;
@@ -5188,7 +5196,7 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private static final class DefaultRangedFloatSlider extends AbstractSliderButton {
+	private static final class DefaultRangedFloatSlider extends CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;
@@ -5375,7 +5383,7 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends CompatSliderButton {
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
 		private double animValue;
@@ -5473,7 +5481,7 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private static final class RangedIntSlider extends AbstractSliderButton {
+	private static final class RangedIntSlider extends CompatSliderButton {
 		private final IntSupplier getter;
 		private final IntConsumer setter;
 		private final int min;
@@ -5606,7 +5614,7 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private static final class WaypointScaleExponentSlider extends AbstractSliderButton {
+	private static final class WaypointScaleExponentSlider extends CompatSliderButton {
 		private static final double UI_MIN = 0.01;
 		private static final double UI_MAX = 0.60;
 		private static final double LN_MIN = Math.log(UI_MIN);
@@ -5764,7 +5772,7 @@ public class WwSettingsScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;

@@ -15,7 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class PartyLinkSettingsScreen extends Screen {
+public final class PartyLinkSettingsScreen extends CompatScreen {
 	private record Section(int y, String label, int color) {}
 	private record RowText(int y, String label, String description, int x, int w, int labelColor, int descColor) {}
 

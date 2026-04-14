@@ -17,7 +17,7 @@ import net.minecraft.util.Mth;
 import java.util.List;
 import java.util.Locale;
 
-public final class DefaultsTypeScreen extends Screen {
+public final class DefaultsTypeScreen extends CompatScreen {
 	public enum Kind {
 		SINGLE_WAYPOINT("Single Waypoint Defaults"),
 		CLUMP("Clump Defaults"),
@@ -238,7 +238,7 @@ public final class DefaultsTypeScreen extends Screen {
 		}
 	}
 
-	private static final class PercentSlider extends AbstractSliderButton {
+	private static final class PercentSlider extends CompatSliderButton {
 		private final java.util.function.IntSupplier getter;
 		private final java.util.function.IntConsumer setter;
 		private final java.util.function.IntFunction<Component> label;
@@ -328,7 +328,7 @@ public final class DefaultsTypeScreen extends Screen {
 		}
 	}
 
-	private static final class RangedFloatSlider extends AbstractSliderButton {
+	private static final class RangedFloatSlider extends CompatSliderButton {
 		private final java.util.function.Supplier<Float> getter;
 		private final java.util.function.Consumer<Float> setter;
 		private final float min;

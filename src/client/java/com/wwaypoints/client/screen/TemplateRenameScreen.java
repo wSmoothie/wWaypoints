@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
-public final class TemplateRenameScreen extends Screen {
+public final class TemplateRenameScreen extends CompatScreen {
 	private static final int PANEL_W = 360;
 	private static final int PANEL_H = 140;
 	private static final int PAD = 10;

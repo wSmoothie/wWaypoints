@@ -1,7 +1,6 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.opengl.GlSampler;
-import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -9,11 +8,11 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.BlitRenderState;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
-import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -187,12 +186,13 @@ public final class WaypointIcons {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null && mc.level != null && mc.player != null) {
 			try {
-				GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) guiGraphics).wwaypoints$getGuiRenderState();
+				GuiRenderState renderState = guiGraphics.guiRenderState();
 				if (renderState != null) {
 					TrackingItemStackRenderState itemState = new TrackingItemStackRenderState();
 					mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.GUI, mc.level, mc.player, 0);
 					String name = "wwaypoints_icon:" + (iconId != null ? iconId : "");
-					renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
+					itemState.appendModelIdentityElement(name);
+					renderState.addItem(new GuiItemRenderState(new Matrix3x2f(guiGraphics.pose()), itemState, x, y, null));
 					return;
 				}
 			} catch (Throwable ignored) {
@@ -233,7 +233,7 @@ public final class WaypointIcons {
 		}
 		GuiRenderState renderState;
 		try {
-			renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+			renderState = g.guiRenderState();
 		} catch (Throwable t) {
 			renderState = null;
 		}
@@ -253,7 +253,7 @@ public final class WaypointIcons {
 		}
 
 		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), nearestSampler());
-		renderState.submitBlitToCurrentLayer(new BlitRenderState(
+		renderState.addBlitToCurrentLayer(new BlitRenderState(
 			RenderPipelines.GUI_TEXTURED,
 			setup,
 			new Matrix3x2f(g.pose()),

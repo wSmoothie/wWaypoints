@@ -15,7 +15,7 @@ import net.minecraft.util.Mth;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TemplateGroupSettingsScreen extends Screen {
+public final class TemplateGroupSettingsScreen extends CompatScreen {
 	private static final int PANEL_W = 460;
 	private static final int PANEL_H = 260;
 	private static final int PAD = 14;
@@ -316,7 +316,7 @@ public final class TemplateGroupSettingsScreen extends Screen {
 		return out;
 	}
 
-	private final class IconPickerRowWidget extends AbstractWidget {
+	private final class IconPickerRowWidget extends CompatAbstractWidget {
 		private final Runnable onClick;
 		private final java.util.function.Supplier<String> iconIdSupplier;
 		private boolean pressedVisual;

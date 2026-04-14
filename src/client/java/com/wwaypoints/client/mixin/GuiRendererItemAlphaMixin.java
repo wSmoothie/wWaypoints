@@ -7,7 +7,8 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
+import net.minecraft.client.gui.render.GuiItemAtlas;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -66,14 +67,15 @@ public class GuiRendererItemAlphaMixin {
 		method = "submitBlitFromItemAtlas",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/client/gui/render/state/BlitRenderState;<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2f;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
+			target = "Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2f;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
 		)
 	)
-	private void wwaypoints$applyWaypointIconAlpha(Args args, GuiItemRenderState item, float u0, float v0, int atlasX, int atlasY) {
+	private void wwaypoints$applyWaypointIconAlpha(Args args, GuiItemRenderState item, GuiItemAtlas.SlotView slotView) {
 		if (item == null) {
 			return;
 		}
-		String name = item.name();
+		Object identity = item.itemStackRenderState() != null ? item.itemStackRenderState().getModelIdentity() : null;
+		String name = identity != null ? String.valueOf(identity) : null;
 		int a = parseAlphaFromName(name);
 		if (a < 0) {
 			return;

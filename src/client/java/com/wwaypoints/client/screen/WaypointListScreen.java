@@ -59,7 +59,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-public class WaypointListScreen extends Screen {
+public class WaypointListScreen extends CompatScreen {
 	public record CreatePreset(String name, int x, Integer y, int z, boolean yAsHint) {}
 
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
@@ -8850,7 +8850,7 @@ private long lastDirtyAtMs;
 		renderDetailsRowDividers(guiGraphics);
 		for (net.minecraft.client.gui.components.AbstractWidget widget : detailsScrollWidgets) {
 			if (widget != null && widget.visible) {
-				widget.render(guiGraphics, mouseX, mouseY, delta);
+				widget.extractRenderState(guiGraphics.extractor(), mouseX, mouseY, delta);
 			}
 		}
 		guiGraphics.disableScissor();
@@ -9011,7 +9011,7 @@ private long lastDirtyAtMs;
 		return w > 0 && h > 0 && mouseX >= x && mouseX <= (x + w) && mouseY >= y && mouseY <= (y + h);
 	}
 
-	private static final class SpacerWidget extends AbstractWidget {
+	private static final class SpacerWidget extends CompatAbstractWidget {
 		private SpacerWidget(int x, int y, int w, int h) {
 			super(x, y, w, h, Component.empty());
 			this.active = false;
@@ -9026,7 +9026,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private final class SectionHeaderWidget extends AbstractWidget {
+	private final class SectionHeaderWidget extends CompatAbstractWidget {
 		private final String title;
 
 		private SectionHeaderWidget(int x, int y, int w, int h, String title) {
@@ -9045,7 +9045,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private final class ToggleRowWidget extends AbstractWidget {
+	private final class ToggleRowWidget extends CompatAbstractWidget {
 		private final String label;
 		private final BooleanSupplier isEnabled;
 		private final Runnable onToggle;
@@ -9156,7 +9156,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private final class IconPickerRowWidget extends AbstractWidget {
+	private final class IconPickerRowWidget extends CompatAbstractWidget {
 		private final Runnable onClick;
 		private boolean pressedVisual;
 
@@ -9450,16 +9450,9 @@ private long lastDirtyAtMs;
 		if (guiGraphics == null || w <= 0 || h <= 0) {
 			return;
 		}
-		int tile = 4;
-		for (int yy = 0; yy < h; yy += tile) {
-			for (int xx = 0; xx < w; xx += tile) {
-				int xA = x + xx;
-				int yA = y + yy;
-				int xB = Math.min(x + w, xA + tile);
-				int yB = Math.min(y + h, yA + tile);
-				boolean odd = ((xx / tile) + (yy / tile)) % 2 == 1;
-				guiGraphics.fill(xA, yA, xB, yB, odd ? c1 : c0);
-			}
+		guiGraphics.fill(x, y, x + w, y + h, 0xFF242424);
+		if (w > 2 && h > 2) {
+			guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF2B2B2B);
 		}
 
 		int denom = Math.max(1, h - 1);
@@ -11531,7 +11524,7 @@ private long lastDirtyAtMs;
 	private record ResolvedDropTarget(DropMode mode, DropTarget target, int rowY, ListEntry containerEntry, String invalidReason, boolean greenActive) {
 	}
 
-	private static final class CreateExitConfirmScreen extends Screen {
+	private static final class CreateExitConfirmScreen extends CompatScreen {
 		private static final int PANEL_W = 420;
 		private static final int PANEL_H = 176;
 		private static final int HEADER_H = 24;
@@ -11685,7 +11678,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private final class PercentSlider extends AbstractSliderButton {
+	private final class PercentSlider extends CompatSliderButton {
 		private final IntSupplier getter;
 		private final IntConsumer setter;
 		private final IntFunction<Component> label;
@@ -11804,7 +11797,7 @@ private long lastDirtyAtMs;
 		}
 	}
 
-	private final class RangedFloatSlider extends AbstractSliderButton {
+	private final class RangedFloatSlider extends CompatSliderButton {
 		private final Supplier<Float> getter;
 		private final Consumer<Float> setter;
 		private final float min;

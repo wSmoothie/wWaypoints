@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-public final class IconPickerScreen extends Screen {
+public final class IconPickerScreen extends CompatScreen {
 	private static final int PANEL_W = 420;
 	private static final int PANEL_H = 260;
 	private static final int CELL = 20;

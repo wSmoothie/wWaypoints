@@ -6,7 +6,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
-public final class GlassyButton extends AbstractWidget {
+public final class GlassyButton extends CompatAbstractWidget {
 	public enum Style {
 		DEFAULT,
 		PRIMARY,

@@ -10,7 +10,7 @@ import net.minecraft.util.Mth;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class GlassyToggle extends AbstractWidget {
+public final class GlassyToggle extends CompatAbstractWidget {
 	private final BooleanSupplier getter;
 	private final Consumer<Boolean> setter;
 	private float anim = Float.NaN;

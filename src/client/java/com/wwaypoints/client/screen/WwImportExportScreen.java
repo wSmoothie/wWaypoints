@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 
-public final class WwImportExportScreen extends Screen {
+public final class WwImportExportScreen extends CompatScreen {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final String FORMAT_ID = "wwaypoints";
 	private static final int FORMAT_VERSION = 1;
@@ -1202,7 +1202,7 @@ public final class WwImportExportScreen extends Screen {
 		return out;
 	}
 
-	static final class ImportChoiceScreen extends Screen {
+	static final class ImportChoiceScreen extends CompatScreen {
 		private final Screen parent;
 		private final String message;
 		private final String leftLabel;
@@ -1312,7 +1312,7 @@ public final class WwImportExportScreen extends Screen {
 		}
 	}
 
-	static final class ImportConfirmScreen extends Screen {
+	static final class ImportConfirmScreen extends CompatScreen {
 		private final Screen parent;
 		private final String message;
 		private final Runnable onConfirm;

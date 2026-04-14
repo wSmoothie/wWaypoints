@@ -1,8 +1,10 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.GlSampler;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -20,16 +22,17 @@ import com.wwaypoints.client.mixin.RenderSetupTextureBindingAccessor;
 import com.wwaypoints.client.mixin.RenderTypeAccessor;
 import com.wwaypoints.client.mixin.RenderTypeInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -50,7 +53,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
@@ -124,6 +127,7 @@ public final class WaypointWorldRenderer {
 	private static final float LABEL_DIST_Z = 0.002f;
 	private static final float LABEL_ICON_Z = 0.003f;
 	private static final float LABEL_SHADOW_Z = LABEL_TEXT_Z;
+	private static final int FULL_BRIGHT = 0xF000F0;
 	private static final Quaternionf LABEL_FACING_ROTATION = new Quaternionf().rotationZ((float) Math.PI);
 	private static final Quaternionf ITEM_LABEL_ROTATION = new Quaternionf().rotationY((float) Math.PI).rotateX((float) Math.PI);
 	private static final ByteBuffer TMP_GL_BOOL = BufferUtils.createByteBuffer(1);
@@ -139,26 +143,72 @@ public final class WaypointWorldRenderer {
 	private WaypointWorldRenderer() {
 	}
 
+	private static PipelineBuilderCompat pipelineBuilder(RenderPipeline.Snippet... snippets) {
+		return new PipelineBuilderCompat(RenderPipeline.builder(snippets));
+	}
+
+	private static CompareOp depthTestFunction(RenderPipeline pipeline) {
+		DepthStencilState state = pipeline != null ? pipeline.getDepthStencilState() : null;
+		return state != null ? state.depthTest() : CompareOp.ALWAYS_PASS;
+	}
+
+	private static boolean writeDepth(RenderPipeline pipeline) {
+		DepthStencilState state = pipeline != null ? pipeline.getDepthStencilState() : null;
+		return state != null && state.writeDepth();
+	}
+
+	private static float depthBiasScaleFactor(RenderPipeline pipeline) {
+		DepthStencilState state = pipeline != null ? pipeline.getDepthStencilState() : null;
+		return state != null ? state.depthBiasScaleFactor() : 0.0f;
+	}
+
+	private static float depthBiasConstant(RenderPipeline pipeline) {
+		DepthStencilState state = pipeline != null ? pipeline.getDepthStencilState() : null;
+		return state != null ? state.depthBiasConstant() : 0.0f;
+	}
+
+	private static ColorTargetState colorTargetState(RenderPipeline pipeline) {
+		ColorTargetState state = pipeline != null ? pipeline.getColorTargetState() : null;
+		return state != null ? state : ColorTargetState.DEFAULT;
+	}
+
+	private static boolean writeColor(RenderPipeline pipeline) {
+		ColorTargetState state = colorTargetState(pipeline);
+		return state.writeRed() || state.writeGreen() || state.writeBlue();
+	}
+
+	private static boolean writeAlpha(RenderPipeline pipeline) {
+		return colorTargetState(pipeline).writeAlpha();
+	}
+
+	private static java.util.Optional<BlendFunction> blendFunction(RenderPipeline pipeline) {
+		return colorTargetState(pipeline).blendFunction();
+	}
+
+	private static Object colorLogic(RenderPipeline pipeline) {
+		return null;
+	}
+
 	public static void register(WaypointManager waypointManager, Supplier<WwConfig> configSupplier) {
 		REGISTERED_MANAGER = waypointManager;
 		REGISTERED_CONFIG_SUPPLIER = configSupplier;
 	}
 
 	/**
-	 * Render during the world render pass. Called from {@link net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents}.
+	 * Render during the world render pass. Called from {@link net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents}.
 	 */
-	public static void renderAfterEntities(WorldRenderContext context) {
+	public static void renderAfterEntities(LevelRenderContext context) {
 		WaypointManager manager = REGISTERED_MANAGER;
 		Supplier<WwConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
 		}
-		PoseStack matrices = context.matrices();
+		PoseStack matrices = context.poseStack();
 		if (matrices == null) {
 			return;
 		}
 
-		MultiBufferSource consumers = context.consumers();
+		MultiBufferSource consumers = context.bufferSource();
 		boolean needsEndBatch = false;
 		if (consumers == null) {
 			IMMEDIATE_BUILDER.clear();
@@ -166,7 +216,7 @@ public final class WaypointWorldRenderer {
 			needsEndBatch = true;
 		}
 
-		Object queue = context.commandQueue();
+		Object queue = context.submitNodeCollector();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
 		render(matrices, consumers, needsEndBatch, submit, manager, supplier);
 
@@ -178,20 +228,20 @@ public final class WaypointWorldRenderer {
 	 * Fallback render entrypoint for phases where the shared BufferSource has already been ended by vanilla.
 	 * This uses an immediate buffer and flushes it ourselves.
 	 */
-	public static void renderEndMainImmediate(WorldRenderContext context) {
+	public static void renderEndMainImmediate(LevelRenderContext context) {
 		WaypointManager manager = REGISTERED_MANAGER;
 		Supplier<WwConfig> supplier = REGISTERED_CONFIG_SUPPLIER;
 		if (context == null || manager == null || supplier == null) {
 			return;
 		}
-		PoseStack matrices = context.matrices();
+		PoseStack matrices = context.poseStack();
 		if (matrices == null) {
 			return;
 		}
 
 		IMMEDIATE_BUILDER.clear();
 		MultiBufferSource consumers = MultiBufferSource.immediate(IMMEDIATE_BUILDER);
-		Object queue = context.commandQueue();
+		Object queue = context.submitNodeCollector();
 		OrderedSubmitNodeCollector submit = (queue instanceof OrderedSubmitNodeCollector o) ? o : null;
 		render(matrices, consumers, true, submit, manager, supplier);
 
@@ -1016,7 +1066,7 @@ public final class WaypointWorldRenderer {
 				return XRAY_LINES;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/xray_lines")
 				.withVertexShader("core/rendertype_lines")
 				.withFragmentShader("core/rendertype_lines")
@@ -1027,7 +1077,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.ALWAYS_PASS)
 				.withDepthWrite(false)
 				.build();
 
@@ -1051,7 +1101,7 @@ public final class WaypointWorldRenderer {
 				return XRAY_FILLED;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/xray_filled")
 				.withVertexShader("core/position_color")
 				.withFragmentShader("core/position_color")
@@ -1062,7 +1112,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
 				.withDepthWrite(false)
 				.build();
 
@@ -1086,7 +1136,7 @@ public final class WaypointWorldRenderer {
 				return XRAY_ICON_BG;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/xray_icon_bg")
 				.withVertexShader("core/position_color")
 				.withFragmentShader("core/position_color")
@@ -1097,7 +1147,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.ALWAYS_PASS)
 				.withDepthWrite(false)
 				.build();
 
@@ -1121,7 +1171,7 @@ public final class WaypointWorldRenderer {
 				return DEPTH_ICON_BG;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/depth_icon_bg")
 				.withVertexShader("core/position_color")
 				.withFragmentShader("core/position_color")
@@ -1132,7 +1182,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.ALWAYS_PASS)
 				.withDepthWrite(false)
 				.build();
 
@@ -1156,7 +1206,7 @@ public final class WaypointWorldRenderer {
 				return DEPTH_LINES;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/depth_lines")
 				.withVertexShader("core/rendertype_lines")
 				.withFragmentShader("core/rendertype_lines")
@@ -1167,7 +1217,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, com.mojang.blaze3d.vertex.VertexFormat.Mode.LINES)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
 				.withDepthWrite(false)
 				.build();
 
@@ -1191,7 +1241,7 @@ public final class WaypointWorldRenderer {
 				return DEPTH_FILLED;
 			}
 
-			RenderPipeline pipeline = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			RenderPipeline pipeline = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation("wwaypoints/pipeline/depth_filled")
 				.withVertexShader("core/position_color")
 				.withFragmentShader("core/position_color")
@@ -1202,7 +1252,7 @@ public final class WaypointWorldRenderer {
 				.withBlend(BlendFunction.TRANSLUCENT)
 				.withCull(false)
 				.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-				.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.LESS_THAN_OR_EQUAL)
 				.withDepthWrite(false)
 				.build();
 
@@ -1395,7 +1445,7 @@ public final class WaypointWorldRenderer {
 
 		Matrix4f pose = matrices.last().pose();
 		float textX = -width / 2.0f;
-		font.drawInBatch(text, textX, 0.0f, argb, false, pose, consumers, Font.DisplayMode.POLYGON_OFFSET, bg, LightTexture.FULL_BRIGHT);
+		font.drawInBatch(text, textX, 0.0f, argb, false, pose, consumers, Font.DisplayMode.POLYGON_OFFSET, bg, FULL_BRIGHT);
 
 		matrices.popPose();
 	}
@@ -1436,7 +1486,7 @@ public final class WaypointWorldRenderer {
 
 		Matrix4f pose = matrices.last().pose();
 		float textX = -width / 2.0f;
-		font.drawInBatch(text, textX, 0.0f, argb, false, pose, consumers, Font.DisplayMode.POLYGON_OFFSET, bg, LightTexture.FULL_BRIGHT);
+		font.drawInBatch(text, textX, 0.0f, argb, false, pose, consumers, Font.DisplayMode.POLYGON_OFFSET, bg, FULL_BRIGHT);
 
 		matrices.popPose();
 	}
@@ -1628,7 +1678,7 @@ public final class WaypointWorldRenderer {
 			// Fix item label orientation (items were flipped by default). Do NOT apply this to text labels.
 			matrices.mulPose(ITEM_LABEL_ROTATION);
 			TMP_ITEM_SUBMIT.begin(consumers, alphaMul, throughWalls);
-			renderState.submit(matrices, TMP_ITEM_SUBMIT, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+			renderState.submit(matrices, TMP_ITEM_SUBMIT, FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
 			matrices.popPose();
 		} else if (renderLetter && font != null) {
 			int a = Mth.clamp(Math.round(255.0f * alphaMul), 0, 255);
@@ -1806,7 +1856,7 @@ public final class WaypointWorldRenderer {
 				matrices.scale(scale, scale, scale);
 				matrices.translate(0.0f, 0.0f, zShadow);
 				Matrix4f shadowPose = matrices.last().pose();
-				font.drawInBatch(text, x + shadowOffset, y + shadowOffset, shadowArgb, false, shadowPose, out, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
+				font.drawInBatch(text, x + shadowOffset, y + shadowOffset, shadowArgb, false, shadowPose, out, Font.DisplayMode.POLYGON_OFFSET, 0, FULL_BRIGHT);
 				matrices.popPose();
 			}
 
@@ -1814,7 +1864,7 @@ public final class WaypointWorldRenderer {
 			matrices.scale(scale, scale, scale);
 			matrices.translate(0.0f, 0.0f, zText);
 			Matrix4f pose = matrices.last().pose();
-			font.drawInBatch(text, x, y, argb, false, pose, out, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
+			font.drawInBatch(text, x, y, argb, false, pose, out, Font.DisplayMode.POLYGON_OFFSET, 0, FULL_BRIGHT);
 			matrices.popPose();
 			TMP_MAIN_TARGET_SOURCE.end();
 		}
@@ -2163,21 +2213,21 @@ public final class WaypointWorldRenderer {
 		String basePath = baseId != null ? baseId.getPath().replace('/', '_') : "unknown";
 		String atlasPath = atlas.getPath().replace('/', '_');
 
-		RenderPipeline.Builder builder = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+		PipelineBuilderCompat builder = pipelineBuilder(new RenderPipeline.Snippet[0])
 			.withLocation("wwaypoints/pipeline/item_xray_" + basePath + "_" + atlasPath)
 			.withVertexShader(basePipeline.getVertexShader())
 			.withFragmentShader(basePipeline.getFragmentShader())
 			.withVertexFormat(basePipeline.getVertexFormat(), basePipeline.getVertexFormatMode())
-			.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+			.withDepthTestFunction(CompareOp.ALWAYS_PASS)
 			.withDepthWrite(false)
 			.withCull(false)
 			.withPolygonMode(basePipeline.getPolygonMode())
-			.withColorLogic(basePipeline.getColorLogic())
-			.withColorWrite(basePipeline.isWriteColor(), basePipeline.isWriteAlpha())
-			.withDepthBias(basePipeline.getDepthBiasScaleFactor(), basePipeline.getDepthBiasConstant());
+			.withColorLogic(colorLogic(basePipeline))
+			.withColorWrite(writeColor(basePipeline), writeAlpha(basePipeline))
+			.withDepthBias(depthBiasScaleFactor(basePipeline), depthBiasConstant(basePipeline));
 
 		// Always enable blending so label item icons can fade smoothly via vertex alpha.
-		basePipeline.getBlendFunction().ifPresentOrElse(builder::withBlend, () -> builder.withBlend(BlendFunction.TRANSLUCENT));
+		blendFunction(basePipeline).ifPresentOrElse(builder::withBlend, () -> builder.withBlend(BlendFunction.TRANSLUCENT));
 
 		ShaderDefines defines = basePipeline.getShaderDefines();
 		if (defines != null && !defines.isEmpty()) {
@@ -2212,11 +2262,7 @@ public final class WaypointWorldRenderer {
 			builder.withSampler(sampler);
 		}
 		for (RenderPipeline.UniformDescription uniform : basePipeline.getUniforms()) {
-			if (uniform.textureFormat() != null) {
-				builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
-			} else {
-				builder.withUniform(uniform.name(), uniform.type());
-			}
+			builder.withUniform(uniform.name(), uniform.type());
 		}
 
 		RenderPipeline pipeline = builder.build();
@@ -2371,20 +2417,20 @@ public final class WaypointWorldRenderer {
 			String basePath = baseId != null ? baseId.getPath().replace('/', '_') : "unknown";
 			String name = "wwaypoints_nocull_" + basePath + "_" + Integer.toHexString(System.identityHashCode(base));
 
-			RenderPipeline.Builder builder = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			PipelineBuilderCompat builder = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation(name)
 				.withVertexShader(basePipeline.getVertexShader())
 				.withFragmentShader(basePipeline.getFragmentShader())
 				.withVertexFormat(basePipeline.getVertexFormat(), basePipeline.getVertexFormatMode())
-				.withDepthTestFunction(basePipeline.getDepthTestFunction())
-				.withDepthWrite(basePipeline.isWriteDepth())
+				.withDepthTestFunction(depthTestFunction(basePipeline))
+				.withDepthWrite(writeDepth(basePipeline))
 				.withCull(false)
 				.withPolygonMode(basePipeline.getPolygonMode())
-				.withColorLogic(basePipeline.getColorLogic())
-				.withColorWrite(basePipeline.isWriteColor(), basePipeline.isWriteAlpha())
-				.withDepthBias(basePipeline.getDepthBiasScaleFactor(), basePipeline.getDepthBiasConstant());
+				.withColorLogic(colorLogic(basePipeline))
+				.withColorWrite(writeColor(basePipeline), writeAlpha(basePipeline))
+				.withDepthBias(depthBiasScaleFactor(basePipeline), depthBiasConstant(basePipeline));
 
-			basePipeline.getBlendFunction().ifPresentOrElse(builder::withBlend, builder::withoutBlend);
+			blendFunction(basePipeline).ifPresentOrElse(builder::withBlend, builder::withoutBlend);
 
 			ShaderDefines defines = basePipeline.getShaderDefines();
 			if (defines != null && !defines.isEmpty()) {
@@ -2419,11 +2465,7 @@ public final class WaypointWorldRenderer {
 				builder.withSampler(sampler);
 			}
 			for (RenderPipeline.UniformDescription uniform : basePipeline.getUniforms()) {
-				if (uniform.textureFormat() != null) {
-					builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
-				} else {
-					builder.withUniform(uniform.name(), uniform.type());
-				}
+				builder.withUniform(uniform.name(), uniform.type());
 			}
 
 			pipeline = builder.build();
@@ -2480,7 +2522,7 @@ public final class WaypointWorldRenderer {
 		if (setupAccessor.wwaypoints$getOutputTarget() == OutputTarget.MAIN_TARGET
 			&& basePipeline != null
 			&& !basePipeline.isCull()
-			&& !basePipeline.isWriteDepth()) {
+			&& !writeDepth(basePipeline)) {
 			MAIN_TARGET_NO_CULL_NO_DEPTH_WRITE_TYPES.put(base, base);
 			return base;
 		}
@@ -2491,20 +2533,20 @@ public final class WaypointWorldRenderer {
 			String basePath = baseId != null ? baseId.getPath().replace('/', '_') : "unknown";
 			String name = "wwaypoints_nocull_nodepthwrite_" + basePath + "_" + Integer.toHexString(System.identityHashCode(base));
 
-			RenderPipeline.Builder builder = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			PipelineBuilderCompat builder = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation(name)
 				.withVertexShader(basePipeline.getVertexShader())
 				.withFragmentShader(basePipeline.getFragmentShader())
 				.withVertexFormat(basePipeline.getVertexFormat(), basePipeline.getVertexFormatMode())
-				.withDepthTestFunction(basePipeline.getDepthTestFunction())
+				.withDepthTestFunction(depthTestFunction(basePipeline))
 				.withDepthWrite(false)
 				.withCull(false)
 				.withPolygonMode(basePipeline.getPolygonMode())
-				.withColorLogic(basePipeline.getColorLogic())
-				.withColorWrite(basePipeline.isWriteColor(), basePipeline.isWriteAlpha())
-				.withDepthBias(basePipeline.getDepthBiasScaleFactor(), basePipeline.getDepthBiasConstant());
+				.withColorLogic(colorLogic(basePipeline))
+				.withColorWrite(writeColor(basePipeline), writeAlpha(basePipeline))
+				.withDepthBias(depthBiasScaleFactor(basePipeline), depthBiasConstant(basePipeline));
 
-			basePipeline.getBlendFunction().ifPresentOrElse(builder::withBlend, builder::withoutBlend);
+			blendFunction(basePipeline).ifPresentOrElse(builder::withBlend, builder::withoutBlend);
 
 			ShaderDefines defines = basePipeline.getShaderDefines();
 			if (defines != null && !defines.isEmpty()) {
@@ -2539,11 +2581,7 @@ public final class WaypointWorldRenderer {
 				builder.withSampler(sampler);
 			}
 			for (RenderPipeline.UniformDescription uniform : basePipeline.getUniforms()) {
-				if (uniform.textureFormat() != null) {
-					builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
-				} else {
-					builder.withUniform(uniform.name(), uniform.type());
-				}
+				builder.withUniform(uniform.name(), uniform.type());
 			}
 
 			pipeline = builder.build();
@@ -2599,7 +2637,7 @@ public final class WaypointWorldRenderer {
 		if (setupAccessor.wwaypoints$getOutputTarget() == OutputTarget.MAIN_TARGET
 			&& basePipeline != null
 			&& !basePipeline.isCull()
-			&& basePipeline.getDepthTestFunction() == DepthTestFunction.NO_DEPTH_TEST) {
+			&& depthTestFunction(basePipeline) == CompareOp.ALWAYS_PASS) {
 			MAIN_TARGET_NO_CULL_NO_DEPTH_TYPES.put(base, base);
 			return base;
 		}
@@ -2610,20 +2648,20 @@ public final class WaypointWorldRenderer {
 			String basePath = baseId != null ? baseId.getPath().replace('/', '_') : "unknown";
 			String name = "wwaypoints_nocull_nodepth_" + basePath + "_" + Integer.toHexString(System.identityHashCode(base));
 
-			RenderPipeline.Builder builder = RenderPipeline.builder(new RenderPipeline.Snippet[0])
+			PipelineBuilderCompat builder = pipelineBuilder(new RenderPipeline.Snippet[0])
 				.withLocation(name)
 				.withVertexShader(basePipeline.getVertexShader())
 				.withFragmentShader(basePipeline.getFragmentShader())
 				.withVertexFormat(basePipeline.getVertexFormat(), basePipeline.getVertexFormatMode())
-				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+				.withDepthTestFunction(CompareOp.ALWAYS_PASS)
 				.withDepthWrite(false)
 				.withCull(false)
 				.withPolygonMode(basePipeline.getPolygonMode())
-				.withColorLogic(basePipeline.getColorLogic())
-				.withColorWrite(basePipeline.isWriteColor(), basePipeline.isWriteAlpha())
-				.withDepthBias(basePipeline.getDepthBiasScaleFactor(), basePipeline.getDepthBiasConstant());
+				.withColorLogic(colorLogic(basePipeline))
+				.withColorWrite(writeColor(basePipeline), writeAlpha(basePipeline))
+				.withDepthBias(depthBiasScaleFactor(basePipeline), depthBiasConstant(basePipeline));
 
-			basePipeline.getBlendFunction().ifPresentOrElse(builder::withBlend, builder::withoutBlend);
+			blendFunction(basePipeline).ifPresentOrElse(builder::withBlend, builder::withoutBlend);
 
 			ShaderDefines defines = basePipeline.getShaderDefines();
 			if (defines != null && !defines.isEmpty()) {
@@ -2658,11 +2696,7 @@ public final class WaypointWorldRenderer {
 				builder.withSampler(sampler);
 			}
 			for (RenderPipeline.UniformDescription uniform : basePipeline.getUniforms()) {
-				if (uniform.textureFormat() != null) {
-					builder.withUniform(uniform.name(), uniform.type(), uniform.textureFormat());
-				} else {
-					builder.withUniform(uniform.name(), uniform.type());
-				}
+				builder.withUniform(uniform.name(), uniform.type());
 			}
 
 			pipeline = builder.build();
@@ -2863,7 +2897,7 @@ public final class WaypointWorldRenderer {
 		}
 
 		@Override
-		public void submitNameTag(PoseStack poseStack, Vec3 pos, int maxDistance, net.minecraft.network.chat.Component text, boolean indirect, int color, double squaredDistance, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
+		public void submitNameTag(PoseStack poseStack, Vec3 pos, int maxDistance, net.minecraft.network.chat.Component text, boolean indirect, int color, double squaredDistance, CameraRenderState cameraState) {
 		}
 
 		@Override
@@ -2887,22 +2921,23 @@ public final class WaypointWorldRenderer {
 		}
 
 		@Override
-		public void submitBlock(PoseStack poseStack, net.minecraft.world.level.block.state.BlockState blockState, int packedLight, int packedOverlay, int packedColor) {
-		}
-
-		@Override
 		public void submitMovingBlock(PoseStack poseStack, net.minecraft.client.renderer.block.MovingBlockRenderState renderState) {
 		}
 
 		@Override
-		public void submitBlockModel(PoseStack poseStack, RenderType renderType, net.minecraft.client.renderer.block.model.BlockStateModel model, float red, float green, float blue, int packedLight, int packedOverlay, int packedColor) {
+		public void submitBlockModel(PoseStack poseStack, RenderType renderType, java.util.List<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart> modelParts, int[] tintLayers, int packedLight, int packedOverlay, int packedColor) {
 		}
 
 		@Override
-		public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int packedLight, int packedOverlay, int seed, int[] tintLayers, List<BakedQuad> quads, RenderType renderType, ItemStackRenderState.FoilType foilType) {
-			TextureAtlasSprite sprite = !quads.isEmpty() ? quads.get(0).sprite() : null;
+		public void submitBreakingBlockModel(PoseStack poseStack, net.minecraft.client.renderer.block.dispatch.BlockStateModel model, long packedPositions, int packedColor) {
+		}
+
+		@Override
+		public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int packedLight, int packedOverlay, int seed, int[] tintLayers, List<BakedQuad> quads, ItemStackRenderState.FoilType foilType) {
+			TextureAtlasSprite sprite = !quads.isEmpty() ? quads.get(0).materialInfo().sprite() : null;
 			Identifier atlas = sprite != null ? sprite.atlasLocation() : TextureAtlas.LOCATION_ITEMS;
-			RenderType outType = throughWalls ? xrayItemRenderType(renderType, atlas) : renderType;
+			RenderType baseType = !quads.isEmpty() ? quads.get(0).materialInfo().itemRenderType() : RenderTypes.itemTranslucent(atlas);
+			RenderType outType = throughWalls ? xrayItemRenderType(baseType, atlas) : baseType;
 			boolean usedShaderAlpha = false;
 			MultiBufferSource out = buffers;
 			if (alphaMul < 0.999f) {
@@ -2912,7 +2947,22 @@ public final class WaypointWorldRenderer {
 				}
 			}
 			try {
-				ItemRenderer.renderItem(displayContext, poseStack, out, packedLight, packedOverlay, tintLayers, quads, outType, foilType);
+				VertexConsumer consumer = out.getBuffer(outType);
+				com.mojang.blaze3d.vertex.QuadInstance quadInstance = new com.mojang.blaze3d.vertex.QuadInstance();
+				quadInstance.setOverlayCoords(packedOverlay);
+				quadInstance.setLightCoords(packedLight);
+				PoseStack.Pose pose = poseStack.last();
+				for (BakedQuad quad : quads) {
+					int color = 0xFFFFFFFF;
+					if (quad.materialInfo().isTinted()) {
+						int tintIndex = quad.materialInfo().tintIndex();
+						if (tintLayers != null && tintIndex >= 0 && tintIndex < tintLayers.length) {
+							color = tintLayers[tintIndex];
+						}
+					}
+					quadInstance.setColor(color);
+					consumer.putBakedQuad(pose, quad, quadInstance);
+				}
 			} finally {
 				if (usedShaderAlpha) {
 					setShaderColorSupported(1.0f, 1.0f, 1.0f, 1.0f);
@@ -2927,6 +2977,131 @@ public final class WaypointWorldRenderer {
 
 		@Override
 		public void submitParticleGroup(SubmitNodeCollector.ParticleGroupRenderer renderer) {
+		}
+	}
+
+	private static final class PipelineBuilderCompat {
+		private final RenderPipeline.Builder delegate;
+		private ColorTargetState colorTargetState = ColorTargetState.DEFAULT;
+		private DepthStencilState depthStencilState = DepthStencilState.DEFAULT;
+
+		private PipelineBuilderCompat(RenderPipeline.Builder delegate) {
+			this.delegate = delegate;
+		}
+
+		private PipelineBuilderCompat withLocation(String location) {
+			delegate.withLocation(location);
+			return this;
+		}
+
+		private PipelineBuilderCompat withLocation(Identifier location) {
+			delegate.withLocation(location);
+			return this;
+		}
+
+		private PipelineBuilderCompat withVertexShader(String shader) {
+			delegate.withVertexShader(shader);
+			return this;
+		}
+
+		private PipelineBuilderCompat withVertexShader(Identifier shader) {
+			delegate.withVertexShader(shader);
+			return this;
+		}
+
+		private PipelineBuilderCompat withFragmentShader(String shader) {
+			delegate.withFragmentShader(shader);
+			return this;
+		}
+
+		private PipelineBuilderCompat withFragmentShader(Identifier shader) {
+			delegate.withFragmentShader(shader);
+			return this;
+		}
+
+		private PipelineBuilderCompat withShaderDefine(String name) {
+			delegate.withShaderDefine(name);
+			return this;
+		}
+
+		private PipelineBuilderCompat withShaderDefine(String name, int value) {
+			delegate.withShaderDefine(name, value);
+			return this;
+		}
+
+		private PipelineBuilderCompat withShaderDefine(String name, float value) {
+			delegate.withShaderDefine(name, value);
+			return this;
+		}
+
+		private PipelineBuilderCompat withSampler(String sampler) {
+			delegate.withSampler(sampler);
+			return this;
+		}
+
+		private PipelineBuilderCompat withUniform(String name, UniformType type) {
+			delegate.withUniform(name, type);
+			return this;
+		}
+
+		private PipelineBuilderCompat withCull(boolean cull) {
+			delegate.withCull(cull);
+			return this;
+		}
+
+		private PipelineBuilderCompat withVertexFormat(com.mojang.blaze3d.vertex.VertexFormat format, com.mojang.blaze3d.vertex.VertexFormat.Mode mode) {
+			delegate.withVertexFormat(format, mode);
+			return this;
+		}
+
+		private PipelineBuilderCompat withPolygonMode(com.mojang.blaze3d.platform.PolygonMode mode) {
+			delegate.withPolygonMode(mode);
+			return this;
+		}
+
+		private PipelineBuilderCompat withBlend(BlendFunction blendFunction) {
+			colorTargetState = new ColorTargetState(java.util.Optional.ofNullable(blendFunction), colorTargetState.writeMask());
+			delegate.withColorTargetState(colorTargetState);
+			return this;
+		}
+
+		private PipelineBuilderCompat withoutBlend() {
+			colorTargetState = new ColorTargetState(java.util.Optional.empty(), colorTargetState.writeMask());
+			delegate.withColorTargetState(colorTargetState);
+			return this;
+		}
+
+		private PipelineBuilderCompat withDepthTestFunction(CompareOp depthTest) {
+			depthStencilState = new DepthStencilState(depthTest, depthStencilState.writeDepth(), depthStencilState.depthBiasScaleFactor(), depthStencilState.depthBiasConstant());
+			delegate.withDepthStencilState(depthStencilState);
+			return this;
+		}
+
+		private PipelineBuilderCompat withDepthWrite(boolean writeDepth) {
+			depthStencilState = new DepthStencilState(depthStencilState.depthTest(), writeDepth, depthStencilState.depthBiasScaleFactor(), depthStencilState.depthBiasConstant());
+			delegate.withDepthStencilState(depthStencilState);
+			return this;
+		}
+
+		private PipelineBuilderCompat withColorLogic(Object ignored) {
+			return this;
+		}
+
+		private PipelineBuilderCompat withColorWrite(boolean writeColor, boolean writeAlpha) {
+			int mask = (writeColor ? ColorTargetState.WRITE_COLOR : 0) | (writeAlpha ? ColorTargetState.WRITE_ALPHA : 0);
+			colorTargetState = new ColorTargetState(colorTargetState.blendFunction(), mask);
+			delegate.withColorTargetState(colorTargetState);
+			return this;
+		}
+
+		private PipelineBuilderCompat withDepthBias(float scaleFactor, float constant) {
+			depthStencilState = new DepthStencilState(depthStencilState.depthTest(), depthStencilState.writeDepth(), scaleFactor, constant);
+			delegate.withDepthStencilState(depthStencilState);
+			return this;
+		}
+
+		private RenderPipeline build() {
+			return delegate.build();
 		}
 	}
 

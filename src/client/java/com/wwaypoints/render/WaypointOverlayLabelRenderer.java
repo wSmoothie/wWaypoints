@@ -7,8 +7,6 @@ import com.wwaypoints.client.WaypointFadeDefaults;
 import com.wwaypoints.client.WaypointIcons;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.WwConfig;
-import com.wwaypoints.client.mixin.GameRendererAccessor;
-import com.wwaypoints.client.mixin.GuiGraphicsAccessor;
 import com.wwaypoints.wWaypointsClient;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -19,18 +17,17 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.BlitRenderState;
-import net.minecraft.client.gui.render.state.GuiItemRenderState;
-import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
 import org.joml.Matrix3x2f;
 
 import java.util.HashMap;
@@ -47,7 +44,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static final int MAX_ICON_PX = 26;
 	private static final float SCALE_REFERENCE_DISTANCE_BLOCKS = 50.0f;
 	private static final double SCALE_DISTANCE_EXPONENT_DEFAULT = 0.25;
-	private static final double MIN_FORWARD_DEPTH = 1e-3;
 	private static final double HIDE_FADE_RANGE_BLOCKS = 8.0;
 	private static final int DISTANCE_NEAR_FADE_START_BLOCKS = 20;
 	private static final int DISTANCE_NEAR_FADE_END_BLOCKS = 16;
@@ -55,7 +51,6 @@ public final class WaypointOverlayLabelRenderer {
 	private static volatile GpuSampler ICON_LABEL_NEAREST_SAMPLER;
 
 	private static final Map<String, DoubleRef> GROUP_MIN_DIST_SQ = new HashMap<>();
-	private static final float[] TMP_SCREEN = new float[2];
 	private static final double[] TMP_POS3 = new double[3];
 
 	private static Waypoint[] tmpWaypoints = new Waypoint[SOFT_CAP];
@@ -141,13 +136,10 @@ public final class WaypointOverlayLabelRenderer {
 
 		Camera cam = mc.gameRenderer.getMainCamera();
 		Vec3 camPos = cam.position();
-		Quaternionf camRot = cam.rotation();
-
-		float partialTick = tickDelta != null ? tickDelta.getGameTimeDeltaPartialTick(true) : 0.0f;
-		float fovDeg = ((GameRendererAccessor) (Object) mc.gameRenderer).wwaypoints$invokeGetFov(cam, partialTick, true);
-		double focalLength = (screenH * 0.5) / Math.tan(Math.toRadians(fovDeg) * 0.5);
-		double centerX = screenW * 0.5;
-		double centerY = screenH * 0.5;
+		float fovDeg = cam.getFov();
+		if (!Float.isFinite(fovDeg) || Math.abs(fovDeg) <= 0.0001f) {
+			fovDeg = Mth.clamp((float) mc.options.fov().get(), 10.0f, 170.0f);
+		}
 
 		float labelFovScaleMul = 1.0f;
 		if (cfg.ignoreFov) {
@@ -480,22 +472,16 @@ public final class WaypointOverlayLabelRenderer {
 			float iconScale = tmpIconScale[i];
 			boolean showDistance = tmpShowDistance[i];
 
-			if (!worldToScreen(
-				camPos.x, camPos.y, camPos.z,
-				camRot,
-				worldX, worldY, worldZ,
-				focalLength,
-				centerX,
-				centerY,
-				TMP_SCREEN
-			)) {
+			Vec3 projected = mc.gameRenderer.projectPointToScreen(new Vec3(worldX, worldY, worldZ));
+			if (projected == null
+				|| !Double.isFinite(projected.x)
+				|| !Double.isFinite(projected.y)
+				|| !Double.isFinite(projected.z)
+				|| projected.z > 1.0) {
 				continue;
 			}
-			float sx = TMP_SCREEN[0];
-			float sy = TMP_SCREEN[1];
-			if (sx < 0.0f || sx > screenW || sy < 0.0f || sy > screenH) {
-				continue;
-			}
+			float sx = (float) ((projected.x * 0.5 + 0.5) * screenW);
+			float sy = (float) ((-projected.y * 0.5 + 0.5) * screenH);
 
 				drawLabel(
 					guiGraphics,
@@ -758,7 +744,7 @@ public final class WaypointOverlayLabelRenderer {
 			g.renderItem(item, x, y);
 			return;
 		}
-		GuiRenderState renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+		GuiRenderState renderState = g.guiRenderState();
 		if (renderState == null) {
 			g.renderItem(item, x, y);
 			return;
@@ -769,7 +755,8 @@ public final class WaypointOverlayLabelRenderer {
 
 		String key = cacheKey != null ? cacheKey : "";
 		String name = WAYPOINT_ICON_ALPHA_PREFIX + key + ":" + iconA;
-		renderState.submitItem(new GuiItemRenderState(name, new Matrix3x2f(g.pose()), itemState, x, y, null));
+		itemState.appendModelIdentityElement(name);
+		renderState.addItem(new GuiItemRenderState(new Matrix3x2f(g.pose()), itemState, x, y, null));
 	}
 
 	private static void drawString(GuiGraphics g, Font font, String text, int x, int y, int argb, int shadowArgb) {
@@ -813,7 +800,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 		GuiRenderState renderState;
 		try {
-			renderState = ((GuiGraphicsAccessor) (Object) g).wwaypoints$getGuiRenderState();
+			renderState = g.guiRenderState();
 		} catch (Throwable t) {
 			renderState = null;
 		}
@@ -833,7 +820,7 @@ public final class WaypointOverlayLabelRenderer {
 		}
 
 		TextureSetup setup = TextureSetup.singleTexture(texture.getTextureView(), iconLabelNearestSampler());
-		renderState.submitBlitToCurrentLayer(new BlitRenderState(
+		renderState.addBlitToCurrentLayer(new BlitRenderState(
 			RenderPipelines.GUI_TEXTURED,
 			setup,
 			new Matrix3x2f(g.pose()),
@@ -958,55 +945,6 @@ public final class WaypointOverlayLabelRenderer {
 			tmpIconScale[j + 1] = keyScale;
 			tmpShowDistance[j + 1] = keyShow;
 		}
-	}
-
-	private static boolean worldToScreen(
-		double camX,
-		double camY,
-		double camZ,
-		Quaternionf camRot,
-		double worldX,
-		double worldY,
-		double worldZ,
-		double focalLength,
-		double centerX,
-		double centerY,
-		float[] out2
-	) {
-		if (out2 == null || out2.length < 2) return false;
-		double rx = worldX - camX;
-		double ry = worldY - camY;
-		double rz = worldZ - camZ;
-
-		// Camera.rotation() is used as a billboard rotation (camera->world). For view/projection we need world->camera.
-		// For a unit quaternion, inverse == conjugate.
-		double qx = -camRot.x;
-		double qy = -camRot.y;
-		double qz = -camRot.z;
-		double qw = camRot.w;
-
-		double tx = 2.0 * (qy * rz - qz * ry);
-		double ty = 2.0 * (qz * rx - qx * rz);
-		double tz = 2.0 * (qx * ry - qy * rx);
-
-		double vx = rx + qw * tx + (qy * tz - qz * ty);
-		double vy = ry + qw * ty + (qz * tx - qx * tz);
-		double vz = rz + qw * tz + (qx * ty - qy * tx);
-
-		// Vanilla view space looks down -Z.
-		double forward = -vz;
-		if (!(forward > MIN_FORWARD_DEPTH)) {
-			return false;
-		}
-
-		double sx = centerX + (vx / forward) * focalLength;
-		double sy = centerY - (vy / forward) * focalLength;
-		if (!Double.isFinite(sx) || !Double.isFinite(sy)) {
-			return false;
-		}
-		out2[0] = (float) sx;
-		out2[1] = (float) sy;
-		return true;
 	}
 
 	private static float computeFinalScale(float userScale, double camDistance) {

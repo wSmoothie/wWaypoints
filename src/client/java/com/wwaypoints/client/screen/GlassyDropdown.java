@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-public final class GlassyDropdown<T> extends AbstractWidget {
+public final class GlassyDropdown<T> extends CompatAbstractWidget {
 	private static OpenMenu<?> openMenu;
 
 	public enum Style {

@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-public final class ToggleSneakConfigScreen extends Screen {
+public final class ToggleSneakConfigScreen extends CompatScreen {
 	private static final int PANEL_W = 520;
 	private static final int PANEL_H = 278;
 	private static final int HEADER_H = 24;

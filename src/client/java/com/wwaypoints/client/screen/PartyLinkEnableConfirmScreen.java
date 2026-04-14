@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-public final class PartyLinkEnableConfirmScreen extends Screen {
+public final class PartyLinkEnableConfirmScreen extends CompatScreen {
 	private static final String ACK_LABEL = "I understand and wish to proceed";
 
 	private final Screen parent;

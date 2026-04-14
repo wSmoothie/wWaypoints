@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public final class HopliteAppearanceScreen extends Screen {
+public final class HopliteAppearanceScreen extends CompatScreen {
 	public enum Kind {
 		SUPPLY_DROP("Auto Supply Drop Appearance"),
 		AUTO_PICK("Auto Pick Appearance"),
@@ -676,7 +676,7 @@ public final class HopliteAppearanceScreen extends Screen {
 		return y + rowH + rowGap + descriptionExtraRowHeight(description, labelW);
 	}
 
-	private final class IconPickerRowWidget extends AbstractWidget {
+	private final class IconPickerRowWidget extends CompatAbstractWidget {
 		private final Runnable onClick;
 		private final java.util.function.Supplier<String> iconIdSupplier;
 		private boolean pressedVisual;
