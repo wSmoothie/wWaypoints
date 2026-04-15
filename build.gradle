@@ -121,10 +121,12 @@ publishing {
 def downloadsDir = file("${System.getProperty('user.home')}/Downloads")
 def releaseMinecraftTag = project.findProperty('release_minecraft_tag') ?: project.minecraft_version
 def releaseJarName = "wWaypoints ${project.version} ${releaseMinecraftTag}.jar"
+def remapTaskName = tasks.findByName('remapJar') != null ? 'remapJar' : 'jar'
+def remapTaskProvider = tasks.named(remapTaskName)
 
 tasks.register('copyRemapJarToDownloads', Copy) {
-	dependsOn tasks.named('remapJar')
-	from(tasks.named('remapJar').flatMap { it.archiveFile })
+	dependsOn remapTaskProvider
+	from(remapTaskProvider.flatMap { it.archiveFile })
 	into downloadsDir
 	rename { releaseJarName }
 }
@@ -139,13 +141,13 @@ def obfOutputFile = obfDir.map { it.file(obfJarName) }
 def obfReleaseJarName = "wWaypoints ${project.version} ${releaseMinecraftTag} obf.jar"
 
 tasks.register('obfuscateRemapJar', JavaExec) {
-	dependsOn tasks.named('remapJar')
+	dependsOn remapTaskProvider
 	group = "build"
 	description = "Builds an obfuscated remapped jar using ProGuard."
 	classpath = configurations.proguard
 	mainClass = "proguard.ProGuard"
 
-	inputs.file(tasks.named('remapJar').flatMap { it.archiveFile })
+	inputs.file(remapTaskProvider.flatMap { it.archiveFile })
 	inputs.file(file("proguard-rules.pro"))
 	outputs.file(obfOutputFile)
 
@@ -154,7 +156,7 @@ tasks.register('obfuscateRemapJar', JavaExec) {
 		outFile.parentFile.mkdirs()
 		args(
 			"@${file('proguard-rules.pro').absolutePath}",
-			"-injars", tasks.named('remapJar').get().archiveFile.get().asFile.absolutePath,
+			"-injars", remapTaskProvider.get().archiveFile.get().asFile.absolutePath,
 			"-outjars", outFile.absolutePath
 		)
 	}
