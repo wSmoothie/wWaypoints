@@ -172,7 +172,6 @@ public class WwSettingsScreen extends CompatScreen {
 	private int contentMaxScroll;
 	private final Map<AbstractWidget, Integer> contentBaseY = new IdentityHashMap<>();
 	private final Map<AbstractWidget, Boolean> contentBaseActive = new IdentityHashMap<>();
-	private final Map<AbstractWidget, java.util.function.BooleanSupplier> contentActiveSuppliers = new IdentityHashMap<>();
 	private Page lastPage = Page.GENERAL;
 	private AbstractWidget fixedResetButton;
 	private AbstractWidget fixedDoneButton;
@@ -298,7 +297,6 @@ public class WwSettingsScreen extends CompatScreen {
 		keybindButtons.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
-		contentActiveSuppliers.clear();
 		sidebarRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
@@ -1017,7 +1015,6 @@ public class WwSettingsScreen extends CompatScreen {
 		keybindButtons.clear();
 		contentBaseY.clear();
 		contentBaseActive.clear();
-		contentActiveSuppliers.clear();
 		sidebarRows.clear();
 		searchJumpTargets.clear();
 		rowActionTargets.clear();
@@ -3832,23 +3829,9 @@ public class WwSettingsScreen extends CompatScreen {
 			w.setY(ny);
 			boolean visible = ny + w.getHeight() >= contentTop && ny <= contentBottom;
 			w.visible = visible;
-			java.util.function.BooleanSupplier activeSupplier = contentActiveSuppliers.get(w);
-			boolean baseActive = activeSupplier != null
-				? activeSupplier.getAsBoolean()
-				: contentBaseActive.getOrDefault(w, Boolean.TRUE);
+			boolean baseActive = contentBaseActive.getOrDefault(w, Boolean.TRUE);
 			w.active = visible && baseActive;
 		}
-	}
-
-	private void bindContentActive(AbstractWidget widget, java.util.function.BooleanSupplier activeSupplier) {
-		if (widget == null) {
-			return;
-		}
-		if (activeSupplier == null) {
-			contentActiveSuppliers.remove(widget);
-			return;
-		}
-		contentActiveSuppliers.put(widget, activeSupplier);
 	}
 
 	private int addHeader(int y, String text) {
@@ -4059,15 +4042,24 @@ public class WwSettingsScreen extends CompatScreen {
 		int buttonW = Math.max(54, Math.min(96, (controlX + controlW) - buttonX));
 		int labelX = innerX;
 
-		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, setter);
+		final GlassyButton[] buttonRef = new GlassyButton[1];
+		GlassyToggle toggle = new GlassyToggle(toggleX, y + (rowH - toggleH) / 2, toggleW, toggleH, getter, v -> {
+			if (setter != null) {
+				setter.accept(v);
+			}
+			GlassyButton linkedButton = buttonRef[0];
+			if (linkedButton != null) {
+				linkedButton.active = enabled && getter != null && getter.getAsBoolean();
+			}
+		});
 		toggle.active = enabled;
 		addRenderableWidget(toggle);
 
 		GlassyButton btn = new GlassyButton(buttonX, y, buttonW, rowH, Component.literal(buttonLabel != null ? buttonLabel : "Edit"), buttonAction != null ? buttonAction : () -> {
 		});
 		btn.active = enabled && getter.getAsBoolean();
+		buttonRef[0] = btn;
 		addRenderableWidget(btn);
-		bindContentActive(btn, () -> enabled && getter.getAsBoolean());
 
 		searchRowTextAllowed = true;
 		int extra = addRowText(y, label, description, labelX, labelW, rowH);
