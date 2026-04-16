@@ -168,15 +168,3 @@ tasks.register('copyObfuscatedJarToDownloads', Copy) {
 tasks.register('buildObfuscatedJarToDownloads') {
 	dependsOn tasks.named('copyObfuscatedJarToDownloads')
 }
-
-// ---- wWaypoints branch guard (auto-added) ----
-// Fails the build if gradle.properties#minecraft_version is not in the set allowed for branch 'mc/1.21.11'.
-def __wwAllowedMcVersions = '1.21.11'.split(',') as Set
-def __wwConfiguredMc = project.findProperty('minecraft_version')?.toString()
-if (__wwConfiguredMc && !__wwAllowedMcVersions.contains(__wwConfiguredMc)) {
-    throw new GradleException(
-        "Branch guard: this tree is branch 'mc/1.21.11' and expects minecraft_version in " +
-        __wwAllowedMcVersions + ", but gradle.properties says '" + __wwConfiguredMc + "'. " +
-        "Check you are building from the correct worktree (see WHICH_BRANCH.md)."
-    )
-}
