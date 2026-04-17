@@ -875,9 +875,7 @@ public final class WaypointOverlayLabelRenderer {
 	}
 
 	private static void resetGroupMinDistSq() {
-		for (DoubleRef ref : GROUP_MIN_DIST_SQ.values()) {
-			ref.value = Double.POSITIVE_INFINITY;
-		}
+		GROUP_MIN_DIST_SQ.clear();
 	}
 
 	private static void updateGroupMinDistSq(WaypointManager waypointManager, double px, double py, double pz, com.wwaypoints.client.WaypointMenuNavigation.State navState) {

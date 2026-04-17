@@ -371,9 +371,7 @@ public final class WaypointWorldRenderer {
 	}
 
 	private static void resetGroupMinDistSq() {
-		for (DoubleRef ref : TMP_GROUP_MIN_DIST_SQ.values()) {
-			ref.value = Double.POSITIVE_INFINITY;
-		}
+		TMP_GROUP_MIN_DIST_SQ.clear();
 	}
 
 	private static boolean isPartyLinkWorldDimension(Minecraft mc) {
