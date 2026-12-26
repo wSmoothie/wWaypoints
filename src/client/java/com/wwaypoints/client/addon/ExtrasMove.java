@@ -21,6 +21,7 @@ public final class ExtrasMove {
 	private static boolean finished;
 	private static ExtrasHandoff.Data waiting;
 	private static CompletableFuture<?> download;
+	private static boolean sneakKeyChecked;
 
 	private ExtrasMove() {
 	}
@@ -29,6 +30,7 @@ public final class ExtrasMove {
 		if (finished || client == null || client.options == null || client.options.keyMappings == null) return;
 		if (LoaderPlatform.isModLoaded(AddonHooks.WTRAPPING) && !AddonHooks.isRegistered(AddonHooks.WTRAPPING)) {
 			// It is installed but switched itself off, because WTrappingVersions does not accept it.
+			lendSneakKey(client);
 			if (client.level == null || ClientScreenCompat.screen(client) != null) return;
 			finished = true;
 			UiToast.postFor(NOTICE_MS, "extras-moved", "wTrapping is off",
@@ -78,10 +80,31 @@ public final class ExtrasMove {
 		});
 	}
 
+	/** Once per session. A failure must not repeat every tick. */
+	private static void lendSneakKey(Minecraft client) {
+		if (sneakKeyChecked) return;
+		sneakKeyChecked = true;
+		try {
+			ExtrasHandoff.Data data = ExtrasHandoff.read();
+			if (data != null) lendSneakKey(client, data);
+		} catch (IOException | RuntimeException failure) {
+			LOGGER.error("Could not restore the normal sneak key while wTrapping is off", failure);
+		}
+	}
+
 	/** Returns true when a notice still has to be shown. */
 	private static boolean prepare(Minecraft client) throws IOException {
 		ExtrasHandoff.Data data = ExtrasHandoff.read();
 		if (data == null) return false;
+		lendSneakKey(client, data);
+		// A later retry that worked still asks for the restart. A player who removed or switched off wTrapping knows already.
+		if (!WTrappingInstaller.installedThisSession() && (data.moveNoticeShown || data.installed || data.imported)) return false;
+		waiting = data;
+		return true;
+	}
+
+	/** Nobody may be left unable to sneak while wTrapping is not running. wTrapping takes the key back when it runs again. */
+	private static void lendSneakKey(Minecraft client, ExtrasHandoff.Data data) throws IOException {
 		if (!data.sneakKeyRestored) {
 			String restored = ExtrasHandoff.sneakKeyToRestore(client.options.keyShift.saveString(), data.toggleSneakKey);
 			if (restored != null) {
@@ -92,9 +115,5 @@ public final class ExtrasMove {
 			data.sneakKeyRestored = true;
 			ExtrasHandoff.write(data);
 		}
-		// A later retry that worked still asks for the restart. A player who removed or switched off wTrapping knows already.
-		if (!WTrappingInstaller.installedThisSession() && (data.moveNoticeShown || data.installed || data.imported)) return false;
-		waiting = data;
-		return true;
 	}
 }
