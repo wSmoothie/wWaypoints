@@ -41,15 +41,22 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 
 	/** Replace stale state for this topic without erasing unrelated invitations or restrictions. */
 	public static synchronized void post(String topic, String title, String text, Level level, Icon icon, long nowMs) {
-		post(topic, title, text, level, icon, nowMs, false);
+		post(topic, title, text, level, icon, nowMs, false, 0L);
+	}
+
+	/** For notices the player has to act on: stays at least {@code minimumMs}, even with a shorter duration setting. */
+	public static synchronized void postFor(long minimumMs, String topic, String title, String text, Level level, Icon icon,
+			long nowMs) {
+		post(topic, title, text, level, icon, nowMs, false, minimumMs);
 	}
 
 	/** Explicit user previews bypass visibility without changing the saved category switch. */
 	public static synchronized void preview(String title, String text, Level level, Icon icon, long nowMs) {
-		post("preview", title, text, level, icon, nowMs, true);
+		post("preview", title, text, level, icon, nowMs, true, 0L);
 	}
 
-	private static void post(String topic, String title, String text, Level level, Icon icon, long nowMs, boolean preview) {
+	private static void post(String topic, String title, String text, Level level, Icon icon, long nowMs, boolean preview,
+			long minimumMs) {
 		if (topic == null || topic.isBlank() || text == null || text.isBlank()) return;
 		prune(nowMs);
 		if (com.wwaypoints.client.sharing.SharingAvailability.outdated()
@@ -60,7 +67,8 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 		}
 		NOTICES.remove(topic);
 		UiToast toast = new UiToast(title == null ? "" : title, text,
-			level, icon == null ? Icon.INFO : icon, nowMs, NotificationPreferences.current().durationMillis());
+			level, icon == null ? Icon.INFO : icon, nowMs,
+			Math.max(minimumMs, NotificationPreferences.current().durationMillis()));
 		NativeSink sink = nativeSink;
 		if (sink != null && OneConfigSettingsEntry.nativeUi()) {
 			sink.show(topic, toast);

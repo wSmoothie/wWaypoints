@@ -1,6 +1,8 @@
 package com.wwaypoints.client;
 
+import com.wwaypoints.client.addon.AddonHooks;
 import com.wwaypoints.client.screen.UiToast;
+import com.wwaypoints.protocol.WaypointsFeature;
 import net.minecraft.client.Minecraft;
 
 /** Restriction notices remain visible while the rest of the mod is disabled. */
@@ -9,11 +11,17 @@ public final class ServerPolicyFeedback {
 	private ServerPolicyFeedback() {}
 
 	public static void policyChanged(int previousMask, int mask) {
-		String message = WUtilityRestrictions.notificationText(mask);
-		if (message.equals(WUtilityRestrictions.notificationText(previousMask))) return;
+		String message = notice(mask);
+		if (message.equals(notice(previousMask))) return;
 		long now = System.currentTimeMillis();
 		if (!message.isEmpty()) show(message, now);
 		else UiToast.clear(TOPIC);
+	}
+
+	/** Players without wTrapping have nothing to lose from its restrictions. */
+	private static String notice(int mask) {
+		return WUtilityRestrictions.notificationText(AddonHooks.isRegistered(AddonHooks.WTRAPPING)
+			? mask : mask & WaypointsFeature.ENTIRE_MOD.mask());
 	}
 
 	private static void show(String message, long now) {

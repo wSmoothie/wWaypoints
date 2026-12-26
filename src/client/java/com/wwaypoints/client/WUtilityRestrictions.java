@@ -13,6 +13,7 @@ public final class WUtilityRestrictions {
 			case ENTIRE_MOD -> "Disable wWaypoints";
 			case SNEAK_MODIFICATIONS -> "Disable non-vanilla sneak features";
 			case SIGN_MODIFICATIONS -> "Disable sign-popup suppression";
+			case WTRAPPING -> "Disable wTrapping";
 		};
 	}
 
@@ -30,8 +31,11 @@ public final class WUtilityRestrictions {
 		List<String> disabled = new ArrayList<>();
 		if ((mask & WaypointsFeature.ENTIRE_MOD.mask()) != 0) disabled.add("wWaypoints");
 		else {
-			if ((mask & WaypointsFeature.SNEAK_MODIFICATIONS.mask()) != 0) disabled.add("Non-vanilla sneak features");
-			if ((mask & WaypointsFeature.SIGN_MODIFICATIONS.mask()) != 0) disabled.add("Sign-popup suppression");
+			if ((mask & WaypointsFeature.WTRAPPING.mask()) != 0) disabled.add("wTrapping");
+			else {
+				if ((mask & WaypointsFeature.SNEAK_MODIFICATIONS.mask()) != 0) disabled.add("Non-vanilla sneak features");
+				if ((mask & WaypointsFeature.SIGN_MODIFICATIONS.mask()) != 0) disabled.add("Sign-popup suppression");
+			}
 		}
 		return disabled.isEmpty() ? "" : "Disabled on this server:\n\n- " + String.join("\n- ", disabled);
 	}

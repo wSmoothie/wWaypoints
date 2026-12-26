@@ -12,7 +12,7 @@ Client-side Minecraft waypoints mod for Fabric, Quilt, NeoForge, and Forge.
 - **Custom labels:** Per-waypoint and preset-based label styling via the Label Stylist.
 - **Creation tools:** Quick-create painting, templates, death waypoints, and chat coordinate capture.
 - **Sharing:** Automatic account verification using your signed-in Minecraft account (no Patreon required for basic sharing). Optional Patreon membership unlocks durable shared folders, Party Folder hosting, and expanded one-time sharing.
-- **Server policies:** Honors connection-scoped `wwaypoints:policy` restrictions from servers running `wUtilities` (entire mod, sneak modifications, and sign-editor modifications) without overwriting local preferences.
+- **Server policies:** Honors connection-scoped `wwaypoints:policy` restrictions from servers running `wUtilities` (the entire mod, plus the sneak and sign features in wTrapping) without overwriting local preferences.
 
 ## Supported Platforms
 

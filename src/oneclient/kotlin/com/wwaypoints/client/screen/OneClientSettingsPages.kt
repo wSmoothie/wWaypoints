@@ -4,18 +4,11 @@ import com.wwaypoints.client.compat.ClientScreenCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.wwaypoints.WaypointsClient
-import com.wwaypoints.client.ExtraFeatures
 import com.wwaypoints.client.ModConfig
 import com.wwaypoints.client.NotificationPreferences
-import com.wwaypoints.client.ServerFeaturePolicy
-import com.wwaypoints.client.SneakKeybindMigration
-import com.wwaypoints.client.ToggleSneakService
 import com.wwaypoints.client.UiScale
 import com.wwaypoints.client.label.preset.LabelPresetStore
-import com.wwaypoints.protocol.WaypointsFeature
-import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.network.chat.Component
 import org.polyfrost.design.ui.components.Switch
 import org.polyfrost.design.ui.components.TextButton
 
@@ -121,12 +114,6 @@ internal fun OneClientKeybindsPage() = OneClientPage {
             openClassicSettings(SettingsScreen.Page.KEYBINDS)
         }
     }
-    val extras = live { ExtraFeatures.enabled(cfg) }
-    Section("Extras") {
-        KeyRow("Hold Sneak", "Hold this key to sneak.", Minecraft.getInstance().options.keyShift)
-        KeyRow("Toggle Sneak", "Toggles sneak on or off. Needs extra features.", WaypointsClient.getToggleSneakKey(), extras)
-        KeyRow("Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup. Needs extra features.", WaypointsClient.getSignGuiPopupToggleKey(), extras)
-    }
 }
 
 @Composable
@@ -170,96 +157,6 @@ internal fun OneClientHoplitePage() = OneClientPage {
             live { cfg.hopliteAllowPartyWarp }, party, default = DEFAULTS.hopliteAllowPartyWarp,
         ) { saved { cfg.hopliteAllowPartyWarp = it } }
     }
-}
-
-private val extrasStatus = PageStatus("extras")
-
-@Composable
-internal fun OneClientExtrasPage() = OneClientPage {
-    val cfg = live { config() }
-    val on = live { ExtraFeatures.enabled(cfg) }
-    val modAllowed = live { ServerFeaturePolicy.allowsMod() }
-    Section("Extras") {
-        SwitchRow(
-            "Enable extra features",
-            "Enable additional features unrelated to waypoints." + if (on) "" else " Some servers may ban you for using these features.",
-            on, default = false,
-        ) { enabled -> setExtras(cfg, enabled) }
-    }
-    Section("Extra features") {
-        // ON means the sign editor is suppressed; a server that blocks sign changes reads OFF and locks the row.
-        SwitchRow(
-            "Disable Sign GUI popup", "Placing signs will not open the sign editor. A server can turn this feature off.",
-            live { ServerFeaturePolicy.suppressesSignEditor(cfg) }, on, default = !DEFAULTS.signGuiPopup,
-            restricted = live { !ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS) }, stored = live { !cfg.signGuiPopup },
-        ) { saved { cfg.signGuiPopup = !it } }
-        SwitchRow(
-            "Nick Hider", "Show your real account name, skin and cape locally instead of a server nick.",
-            live { cfg.nickHider }, on, default = DEFAULTS.nickHider,
-        ) { saved { cfg.nickHider = it } }
-        SwitchRow(
-            "Show hidden potion effects (HUD)", "Effects with hidden particles still show on the HUD.",
-            live { cfg.showHiddenPotionEffectsOnHud }, on, default = DEFAULTS.showHiddenPotionEffectsOnHud,
-        ) { saved { cfg.showHiddenPotionEffectsOnHud = it } }
-    }
-    Section("Toggle Sneak") {
-        val sneakLocked = live { !ServerFeaturePolicy.allows(WaypointsFeature.SNEAK_MODIFICATIONS) }
-        KeyRow("Hold Sneak Keybind", "Changes the key you hold to sneak. Press Esc while rebinding to clear it.", Minecraft.getInstance().options.keyShift)
-        KeyRow(
-            "Toggle Sneak Keybind", "Changes the key used to toggle sneak on or off. Press Esc while rebinding to clear it.",
-            WaypointsClient.getToggleSneakKey(), on && modAllowed,
-        )
-        SwitchRow(
-            "Stay Sneaked in Containers", "Keeps Toggle Sneak active while inventory and container screens are open.",
-            live { ToggleSneakService.staySneakedInContainersEnabled(cfg) }, on, default = DEFAULTS.toggleSneakStaySneakedInContainers,
-            restricted = sneakLocked, stored = live { cfg.toggleSneakStaySneakedInContainers },
-        ) { saved { cfg.toggleSneakStaySneakedInContainers = it } }
-        SwitchRow(
-            "Better Sneak Interactions", "Lets container clicks work with items in hand and waterlogs slabs while toggle-sneaking.",
-            live { ToggleSneakService.betterInteractionsEnabled(cfg) }, on, default = DEFAULTS.toggleSneakBetterInteractions,
-            restricted = sneakLocked, stored = live { cfg.toggleSneakBetterInteractions },
-        ) { saved { cfg.toggleSneakBetterInteractions = it } }
-        SwitchRow(
-            "Sneak Keybind Overrides", "While Toggle Sneak is enabled, tapping Sneak will cancel Toggle Sneak when you release it.",
-            live { ToggleSneakService.keybindOverridesEnabled(cfg) }, on, default = DEFAULTS.sneakKeybindOverrides,
-            restricted = sneakLocked, stored = live { cfg.sneakKeybindOverrides },
-        ) { saved { cfg.sneakKeybindOverrides = it } }
-        SelectRow(
-            "Toggle Sneak Indicator", "Show a persistent Toggle Sneak Enabled indicator above the hotbar.",
-            live { cfg.toggleSneakIndicatorMode ?: ModConfig.ToggleSneakIndicatorMode.OFF },
-            listOf(ModConfig.ToggleSneakIndicatorMode.OFF, ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING, ModConfig.ToggleSneakIndicatorMode.ALWAYS),
-            ::indicatorLabel, on && modAllowed, DEFAULTS.toggleSneakIndicatorMode,
-        ) { mode ->
-            saved {
-                cfg.toggleSneakIndicatorMode = mode
-                cfg.crawlToggleSneakIndicator = mode != ModConfig.ToggleSneakIndicatorMode.OFF
-            }
-        }
-    }
-}
-
-/** Classic's master switch: turning extras off first restores the vanilla hold-to-sneak key, or says why it can't. */
-private fun setExtras(cfg: ModConfig, enabled: Boolean) {
-    val client = Minecraft.getInstance()
-    if (!enabled) {
-        try {
-            SneakKeybindMigration.restoreHoldIfNeeded(client, WaypointsClient.getToggleSneakKey())
-        } catch (failure: IllegalStateException) {
-            extrasStatus.show(Component.literal(failure.message ?: ""), ChatFormatting.RED)
-            return
-        }
-    }
-    saved {
-        cfg.extrasEnabled = enabled
-        cfg.extrasRechecked = true
-        if (!enabled) ToggleSneakService.forceDisable(client)
-    }
-}
-
-private fun indicatorLabel(mode: ModConfig.ToggleSneakIndicatorMode) = when (mode) {
-    ModConfig.ToggleSneakIndicatorMode.OFF -> "Off"
-    ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING -> "When Crawling"
-    ModConfig.ToggleSneakIndicatorMode.ALWAYS -> "Always"
 }
 
 /** Defaults the revert actions restore, as classic's SettingsDefaults. */

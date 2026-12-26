@@ -79,13 +79,13 @@ class KeybindModifierGuardTest {
 
 		press(toggle, key, key, true);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 	}
 
 	@Test
@@ -96,12 +96,12 @@ class KeybindModifierGuardTest {
 		press(toggle, key, key, true);
 		press(toggle, key, key, false);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, false);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 	}
 
 	@Test
@@ -129,11 +129,11 @@ class KeybindModifierGuardTest {
 		press(toggle, key, key, false);
 		KeyMapping.releaseAll();
 		KeybindModifierGuard.reset();
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 	}
 
 	@Test
@@ -155,10 +155,10 @@ class KeybindModifierGuardTest {
 		KeyMapping toggle = mapping("key.wwaypoints.test.editor_toggle", key);
 		press(toggle, key, key, true, true);
 		press(toggle, key, key, false, true);
-		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertFalse(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 		KeybindModifierGuard.recordRelease(key);
 		press(toggle, key, key, true);
-		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.TOGGLE_SNEAK));
+		assertTrue(KeybindModifierGuard.consumeClick(toggle, Action.FRESH_PRESS));
 	}
 
 	@Test

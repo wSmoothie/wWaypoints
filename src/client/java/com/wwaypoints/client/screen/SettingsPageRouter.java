@@ -70,9 +70,6 @@ final class SettingsPageRouter {
 			case HOPLITE:
 				SettingsHoplitePage.build(screen, startY, btnH, rowGap);
 				break;
-			case HOPLITE_EXTRAS:
-				SettingsHoplitePage.buildExtras(screen, startY, btnH, rowGap);
-				break;
 			case IMPORT:
 				SettingsImportPage.build(screen, startY, btnH, rowGap);
 				break;

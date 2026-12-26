@@ -96,10 +96,8 @@ for row resets in each Stylist mode. The waypoint menu and main settings share s
 
 Sections are always expanded; stored `ModConfig.collapsedSettingsSections` keys are inert
 compatibility data. `SettingsShellRenderer` owns section card geometry. Standalone and paired switches share the
-far-right edge, with compact pencil menu buttons immediately to their left. `SettingsExtrasPage`
-owns Extras: its isolated master card keeps the switch anchored; while off, only the opt-in and padded red warning appear. Enabling hides the warning and reveals a separate options card. Keybinds omits its Extras section while off. Extras
-contains Hold Sneak and Toggle Sneak bindings, then a card-integrated Advanced row; `SettingsToggleSneakDisclosure` owns its animated reveal, scroll bounds and hidden-input gating.
-Search indexes collapsed Advanced options only while Extras is enabled and expands Advanced on navigation; Keybinds links open the inline controls. Search presents all
+far-right edge, with compact pencil menu buttons immediately to their left.
+Search indexes add-on pages that call `SettingsExtensions.makeSearchable`. Search presents all
 ranked matches as standard clickable rows grouped by destination, with compact arrow actions
 and a scope filter. Short queries match word prefixes rather than description substrings. Enter
 opens the best match while the search field has focus; Escape clears the query. Search deduplicates menu shortcuts and navigates to the owning control rather than building
@@ -234,14 +232,14 @@ accounts for pose transforms and loader module boundaries. Use existing wrappers
 `SdlInputCompat`, `GLFW26`, `NumericKeyInput`, and `NativeFileDialogCompat` adapt 26.3
 SDL input/dialogs while retaining older native behavior and persisted key names.
 
-Keybinding guards, Toggle Sneak and server feature-policy ownership are covered in
+Keybinding guards, add-on hooks and server feature-policy ownership are covered in
 [runtime and integrations](runtime-and-integrations.md). UI controls display effective
 restriction state without rewriting player preferences; input/render boundaries also enforce policy, so disabled controls alone are insufficient.
 
 ## Public integration and verification pointers
 
 `SettingsExtensions`, `ScreenPopupHost`, shared public UI controls, and `WaypointMapListPanel`
-are intentional wWorld Map integration surfaces. `WaypointWorldRenderer.renderDefault(...)`
+are intentional wWorld Map and wTrapping integration surfaces. `WaypointWorldRenderer.renderDefault(...)`
 is also a deliberate mixin target. Keep wWaypoints functional without wWorld Map installed.
 
 Focused tests under `src/test/java/com/wwaypoints` include:
@@ -252,7 +250,7 @@ Focused tests under `src/test/java/com/wwaypoints` include:
 - `client/screen/WaypointListHitGeometryTest`, `client/screen/WaypointListMutationPolicyTest`,
   `client/screen/SettingsComposerPanelBuilderContractTest`, `client/FactoryResetServiceTest`.
 - `client/compat/LegacyGuiTooltipCompatibilityTest`, `client/compat/SdlInputCompatibilityTest`,
-  `client/KeybindModifierGuardTest`, `client/ToggleSneakUseItemMixinCompatibilityTest`.
+  `client/KeybindModifierGuardTest`, `client/screen/SettingsExtensionSearchTest`.
 
 Automated contracts/compilation do not prove visual appearance. Inspect changes in game,
 including a non-default UI scale, before calling them finished.

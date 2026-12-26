@@ -122,7 +122,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
    KeyMapping editingKeyMapping;
    EditBox settingsSearchBox;
    boolean searchIndexingMode;
-   final SettingsToggleSneakDisclosure toggleSneakDisclosure = new SettingsToggleSneakDisclosure();
    SettingsScreen.Page searchIndexPage;
    String searchIndexSection;
    String currentSectionHeader;
@@ -327,12 +326,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       super(Component.literal("wWaypoints Settings"));
       this.parent = parent;
       this.screenOpenAnimStartMs = animateOpen ? System.currentTimeMillis() : 0L;
-   }
-
-   public static SettingsScreen gameplayUtilities(Screen parent) {
-      SettingsScreen screen = new SettingsScreen(parent);
-      screen.page = Page.HOPLITE_EXTRAS;
-      return screen;
    }
 
    public static SettingsScreen labelPresetStylist(Screen parent, String presetId) {
@@ -773,7 +766,6 @@ public class SettingsScreen extends SettingsScreenComposerFacade implements Pres
       WAYPOINTS_LABEL_STYLIST("Waypoint Presets"),
       TEMPLATES("Templates"),
       HOPLITE("Hoplite"),
-      HOPLITE_EXTRAS("Extras"),
       IMPORT("Import / Export"),
       DEV("Dev");
 

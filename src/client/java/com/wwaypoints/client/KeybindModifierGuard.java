@@ -1,7 +1,6 @@
 package com.wwaypoints.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.compat.FlashbackInputCompat;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -24,8 +23,8 @@ import java.util.function.IntPredicate;
  * existing wWaypoints behavior (floating-waypoint removal and sneak-scoped creation), and treating
  * it as a chord prefix would silently remove that. Quick-create also accepts the configured
  * vanilla sneak key on its own, even when it is a chord prefix for other actions.
- * Toggle Sneak also accepts modifiers so it can be used while sprinting or using other hotkeys;
- * it still requires a fresh press and never consumes or cancels another mod's native input.
+ * One add-on key (wTrapping's Toggle Sneak) also accepts modifiers so it can be used while sprinting or using
+ * other hotkeys; it still requires a fresh press and never consumes or cancels another mod's native input.
  *
  * <p>A modifier held at the moment of the press is what matters, not one held when the tick later
  * drains the click, so presses are recorded from the native click hook and matched on consumption.
@@ -42,18 +41,23 @@ public final class KeybindModifierGuard {
 	};
 
 	enum Modifier { NONE, SNEAK_ONLY, OTHER }
-	enum Action { STANDARD, QUICK_CREATE, TOGGLE_SNEAK }
+	enum Action { STANDARD, QUICK_CREATE, FRESH_PRESS }
 
 	private static final Map<Integer, AtomicInteger> SNEAK_PRESSES = new ConcurrentHashMap<>();
 	private static final Map<Integer, AtomicInteger> MODIFIED_PRESSES = new ConcurrentHashMap<>();
 	private static final Map<Integer, AtomicInteger> CAPTURED_PRESSES = new ConcurrentHashMap<>();
 	private static final Set<Integer> CAPTURED_HELD_KEYS = ConcurrentHashMap.newKeySet();
-	private static final ConcurrentLinkedQueue<Boolean> TOGGLE_SNEAK_PRESSES = new ConcurrentLinkedQueue<>();
-	private static InputConstants.Key heldToggleSneakKey;
+	private static final ConcurrentLinkedQueue<Boolean> FRESH_PRESSES = new ConcurrentLinkedQueue<>();
+	private static InputConstants.Key heldFreshPressKey;
+	private static volatile KeyMapping freshPressMapping;
 
 	private static volatile int[] modifierKeyValues;
 
 	private KeybindModifierGuard() {
+	}
+
+	public static void setFreshPressMapping(KeyMapping mapping) {
+		freshPressMapping = mapping;
 	}
 
 	/**
@@ -66,11 +70,11 @@ public final class KeybindModifierGuard {
 		if (key == null) {
 			return;
 		}
-		recordPress(key, KeyInputService.currentKey(WaypointsClient.getToggleSneakKey()),
+		recordPress(key, KeyInputService.currentKey(freshPressMapping),
 			modifierDown(key.getValue()), FlashbackInputCompat.keyboardCaptured());
 	}
 
-	static void recordPress(InputConstants.Key key, InputConstants.Key toggleSneakKey,
+	static void recordPress(InputConstants.Key key, InputConstants.Key freshPressKey,
 							Modifier modifier, boolean captured) {
 		if (key == null) return;
 		if (captured) {
@@ -78,11 +82,11 @@ public final class KeybindModifierGuard {
 			CAPTURED_PRESSES.computeIfAbsent(key.getValue(), value -> new AtomicInteger()).incrementAndGet();
 			CAPTURED_HELD_KEYS.add(key.getValue());
 		}
-		if (key.equals(toggleSneakKey)) {
+		if (key.equals(freshPressKey)) {
 			// Native click events include keyboard repeats. Remember each event's decision so
 			// a held key cannot toggle again, even when modifiers change before the next tick.
-			TOGGLE_SNEAK_PRESSES.add(!key.equals(heldToggleSneakKey));
-			heldToggleSneakKey = key;
+			FRESH_PRESSES.add(!key.equals(heldFreshPressKey));
+			heldFreshPressKey = key;
 		}
 		if (modifier == Modifier.NONE) {
 			return;
@@ -96,31 +100,31 @@ public final class KeybindModifierGuard {
 		SNEAK_PRESSES.clear();
 		CAPTURED_PRESSES.clear();
 		CAPTURED_HELD_KEYS.clear();
-		TOGGLE_SNEAK_PRESSES.clear();
-		heldToggleSneakKey = null;
+		FRESH_PRESSES.clear();
+		heldFreshPressKey = null;
 	}
 
 	public static void recordRelease(InputConstants.Key key) {
 		if (key != null) CAPTURED_HELD_KEYS.remove(key.getValue());
-		if (key != null && key.equals(heldToggleSneakKey)) {
-			heldToggleSneakKey = null;
+		if (key != null && key.equals(heldFreshPressKey)) {
+			heldFreshPressKey = null;
 		}
 	}
 
 	/**
 	 * Drains rejected clicks until an accepted press or the end of the queue.
-	 * Toggle sneak additionally requires a new press, rather than a held-key repeat.
+	 * The fresh-press key additionally requires a new press, rather than a held-key repeat.
 	 */
 	public static boolean consumeClick(KeyMapping mapping) {
 		return consumeClick(mapping, actionFor(mapping));
 	}
 
 	private static Action actionFor(KeyMapping mapping) {
-		return mapping != null && mapping == WaypointsClient.getToggleSneakKey() ? Action.TOGGLE_SNEAK : Action.STANDARD;
+		return mapping != null && mapping == freshPressMapping ? Action.FRESH_PRESS : Action.STANDARD;
 	}
 
 	static boolean consumeClick(KeyMapping mapping, Action action) {
-		boolean toggleSneak = action == Action.TOGGLE_SNEAK;
+		boolean freshPress = action == Action.FRESH_PRESS;
 		if (mapping == null) {
 			return false;
 		}
@@ -130,15 +134,15 @@ public final class KeybindModifierGuard {
 				|| (consumeRecordedPress(SNEAK_PRESSES, bound) && action != Action.QUICK_CREATE);
 			boolean captured = consumeRecordedPress(CAPTURED_PRESSES, bound)
 				|| keyboardCaptured(bound);
-			Boolean accepted = toggleSneak ? TOGGLE_SNEAK_PRESSES.poll() : null;
+			Boolean accepted = freshPress ? FRESH_PRESSES.poll() : null;
 			if (captured) continue;
-			if (toggleSneak) {
+			if (freshPress) {
 				if (accepted != null) {
 					if (accepted) return true;
 					continue;
 				}
 			}
-			if (toggleSneak || !modified) return true;
+			if (freshPress || !modified) return true;
 		}
 		return false;
 	}

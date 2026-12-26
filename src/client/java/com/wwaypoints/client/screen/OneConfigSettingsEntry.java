@@ -109,7 +109,6 @@ public final class OneConfigSettingsEntry {
 			case WAYPOINTS_LABEL_STYLIST -> "wwaypoints:presets";
 			case TEMPLATES -> "wwaypoints:templates";
 			case HOPLITE -> "wwaypoints:hoplite";
-			case HOPLITE_EXTRAS -> "wwaypoints:extras";
 			case IMPORT -> "wwaypoints:data";
 			default -> "wwaypoints:general";
 		};

@@ -41,14 +41,7 @@ final class SettingsKeybindsPage {
 			y = SettingsContentRows.addSectionSpacer(screen, y, 10);
 			y = SettingsContentRows.addHeader(screen, y, "Hide Waypoints");
 			y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Keybind", "Cycles through waypoint visibility modes.", WaypointsClient.getHideWaypointsKey());
-			y = addCycleOptionsRow(screen, y, btnH, rowGap, cfg);
-			if (com.wwaypoints.client.ExtraFeatures.enabled(cfg)) {
-				y = SettingsContentRows.addSectionSpacer(screen, y, 10);
-				y = SettingsContentRows.addHeaderLink(screen, y, "Extras", SettingsScreen.Page.HOPLITE_EXTRAS);
-				y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Hold Sneak", "Hold this key to sneak.", screen.minecraftClient().options.keyShift);
-				y = SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Toggle Sneak", "Toggles sneak on or off.", WaypointsClient.getToggleSneakKey(), () -> SettingsSearchCoordinator.openToggleSneakOptions(screen));
-				SettingsContentRows.addKeybindRow(screen, y, btnH, rowGap, "Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup on or off.", WaypointsClient.getSignGuiPopupToggleKey());
-			}
+			addCycleOptionsRow(screen, y, btnH, rowGap, cfg);
 		}
 	}
 

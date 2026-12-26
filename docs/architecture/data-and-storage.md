@@ -127,9 +127,8 @@ the local migration baseline or persist a recipient's display preferences.
 `ModConfig` holds client-wide settings and explicit migration fields.
 [`ConfigStorage`](../../src/client/java/com/wwaypoints/client/ConfigStorage.java) owns defaults,
 sanitization, legacy migration, settings JSON, and backup recovery.
-`sneakKeybindsMigrated` marks the one-time native binding conversion; fresh/default and imported
-settings skip it. `SneakKeybindMigration` merges only the two sneak bindings through the backup
-keybind writer, preserving loader modifiers, the saved vanilla mode and an original-options recovery copy.
+Former Extras settings are moved to a file for wTrapping; see
+[runtime and integrations](runtime-and-integrations.md#input-and-add-ons).
 `WaypointCreationService` initializes ordinary creation from the preset library fallback;
 keybound creation uses its bound preset through `PresetQuickWaypointService`.
 `WaypointCreationStyle` is an unsaved editor draft, initialized from preset block properties;

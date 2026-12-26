@@ -41,12 +41,6 @@ public class ModConfig {
 		GROUND
 	}
 
-	public enum ToggleSneakIndicatorMode {
-		OFF,
-		WHEN_CRAWLING,
-		ALWAYS
-	}
-
 	public enum UiAnimationMode {
 		ALL,
 		REDUCED,
@@ -374,49 +368,6 @@ public class ModConfig {
 	 */
 	public java.util.ArrayList<String> deathWaypointsAutoHiddenIds = new java.util.ArrayList<>();
 
-	/** Master opt-in for features unrelated to waypoints; null awaits legacy keybind detection. */
-	public Boolean extrasEnabled = false;
-
-	/** Marks the one-time check that turns off Extras the legacy migration enabled without player input. */
-	public boolean extrasRechecked = false;
-
-	/** When ON (default), placing a sign opens the sign editor GUI. */
-	public boolean signGuiPopup = true;
-
-	/** Render the local account identity instead of a server-provided nick. */
-	public boolean nickHider = false;
-
-	/**
-	 * Legacy toggle-sneak improvements flag. New configs use the focused toggle-sneak option fields below.
-	 */
-	public transient boolean toggleSneakImprovements = true;
-
-	/** One-time conversion from vanilla sneak mode to separate hold/toggle bindings. */
-	public boolean sneakKeybindsMigrated = false;
-
-	/** When ON, toggle sneak stays active while inventory/container screens are open. */
-	public Boolean toggleSneakStaySneakedInContainers = null;
-
-	/** When ON, toggle-sneaking improves right click interactions such as containers and waterlogging. */
-	public Boolean toggleSneakBetterInteractions = null;
-
-	/**
-	 * When ON, pressing the normal Sneak key while Toggle Sneak is enabled will cancel Toggle Sneak on release.
-	 * Default OFF.
-	 */
-	public boolean sneakKeybindOverrides = false;
-
-	/**
-	 * Legacy toggle-sneak indicator field. Migrated to {@link #toggleSneakIndicatorMode}.
-	 */
-	public boolean crawlToggleSneakIndicator = false;
-	public ToggleSneakIndicatorMode toggleSneakIndicatorMode = ToggleSneakIndicatorMode.OFF;
-
-	/**
-	 * Vanilla behavior: effects given with hideParticles=true also hide their HUD icon.
-	 * When ON (default), always show effect icons on the HUD regardless of hideParticles.
-	 */
-	public boolean showHiddenPotionEffectsOnHud = true;
 	/**
 	 * Fade out waypoints/labels when you're very close.
 	 * Value is the distance (blocks) where fade starts; at 0 blocks it's fully invisible.

@@ -24,7 +24,6 @@ final class SettingsNavigationModel {
 		entries.add(entry(SettingsScreen.Page.NOTIFICATIONS, "Preferences", null, 0));
 		entries.add(entry(SettingsScreen.Page.SHARING, "Preferences", "Sharing", 0));
 		entries.add(entry(SettingsScreen.Page.HOPLITE, "Preferences", "Hoplite", 0));
-		entries.add(entry(SettingsScreen.Page.HOPLITE_EXTRAS, "Preferences", "Extras", 0));
 		entries.add(entry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Waypoints", null, 0));
 		entries.add(entry(SettingsScreen.Page.TEMPLATES, "Waypoints", null, 0));
 
@@ -127,7 +126,6 @@ final class SettingsNavigationModel {
 		return switch (page) {
 			case GENERAL -> "General";
 			case KEYBINDS -> "Keybinds";
-			case HOPLITE_EXTRAS -> "Extras";
 			case SHARING -> "Sharing";
 			case WAYPOINTS_LABEL_STYLIST -> "Waypoint Presets";
 			default -> page.label;
@@ -147,7 +145,6 @@ final class SettingsNavigationModel {
 			case NOTIFICATIONS -> "settings_notifications";
 			case KEYBINDS, DEV -> "nav_controls";
 			case SHARING -> "sharing_sent";
-			case HOPLITE_EXTRAS -> "settings_utilities";
 			case WAYPOINTS_LABEL_STYLIST -> "settings_presets";
 			case TEMPLATES -> "block_render";
 			case HOPLITE -> "settings_hoplite";

@@ -29,7 +29,6 @@ object OneClientPages {
     const val PRESETS = "wwaypoints:presets"
     const val TEMPLATES = "wwaypoints:templates"
     const val HOPLITE = "wwaypoints:hoplite"
-    const val EXTRAS = "wwaypoints:extras"
     const val DATA = "wwaypoints:data"
 
     /** Metadata key on the marker settings the decorator replaces. */
@@ -41,11 +40,10 @@ object OneClientPages {
 
     private val contents = listOf(
         Content(GENERAL, "General", listOf("Waypoint behavior", "Interface")) { OneClientGeneralPage() },
-        Content(KEYBINDS, "Keybinds", listOf("Create wWaypoint", "Menus & Utility", "Hide Waypoints", "Extras")) { OneClientKeybindsPage() },
+        Content(KEYBINDS, "Keybinds", listOf("Create wWaypoint", "Menus & Utility", "Hide Waypoints")) { OneClientKeybindsPage() },
         Content(NOTIFICATIONS, "Notifications", listOf("Duration", "Show notifications")) { OneClientNotificationsPage() },
         Content(SHARING, "Sharing", listOf("Account", "Receiving", "Shared folders")) { OneClientSharingPage() },
         Content(HOPLITE, "Hoplite", listOf("Hoplite", "Party")) { OneClientHoplitePage() },
-        Content(EXTRAS, "Extras", listOf("Extras", "Extra features", "Toggle Sneak")) { OneClientExtrasPage() },
         Content(PRESETS, "Waypoint Presets", listOf("My presets")) { OneClientPresetsPage() },
         Content(TEMPLATES, "Templates", listOf("Templates")) { OneClientTemplatesPage() },
         Content(DATA, "Data", listOf("Complete backup", "Import waypoints", "Reset")) { OneClientDataPage() },

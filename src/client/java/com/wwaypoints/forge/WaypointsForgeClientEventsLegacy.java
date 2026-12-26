@@ -3,7 +3,6 @@
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ChatWaypointIntegration;
-import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
@@ -151,7 +150,7 @@ final class WaypointsForgeClientEvents {
 	//? if <1.20.5 {
 	/^private static void renderHud(RenderGuiEvent.Post event) {
 		WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
-		ToggleSneakService.renderIndicator(event.getGuiGraphics(), WaypointsClient.getConfig());
+		com.wwaypoints.client.addon.HotbarNoticeRenderer.render(event.getGuiGraphics());
 	}
 	^///?} else if !=1.21 {
 	private static void addHudLayer(AddGuiOverlayLayersEvent event) {
@@ -159,7 +158,7 @@ final class WaypointsForgeClientEvents {
 			Identifier.fromNamespaceAndPath("wwaypoints", "waypoint_overlay"),
 			(graphics, delta) -> {
 				WaypointOverlayLabelRenderer.render(graphics, delta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
-				ToggleSneakService.renderIndicator(graphics, WaypointsClient.getConfig());
+				com.wwaypoints.client.addon.HotbarNoticeRenderer.render(graphics);
 			}
 		);
 	}

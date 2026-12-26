@@ -69,6 +69,7 @@ public class ConfigStorage {
 		}
 		try (BufferedReader reader = Files.newBufferedReader(path)) {
 			JsonElement root = GSON.fromJson(reader, JsonElement.class);
+			com.wwaypoints.client.addon.ExtrasHandoff.capture(root);
 			ModConfig loaded = root != null ? GSON.fromJson(root, ModConfig.class) : null;
 			loaded = loaded != null ? loaded : new ModConfig();
 			String beforeNormalize = GSON.toJson(loaded);
@@ -89,6 +90,7 @@ public class ConfigStorage {
 			if (Files.exists(bak)) {
 				try (BufferedReader reader = Files.newBufferedReader(bak)) {
 					JsonElement root = GSON.fromJson(reader, JsonElement.class);
+					com.wwaypoints.client.addon.ExtrasHandoff.capture(root);
 					ModConfig loaded = root != null ? GSON.fromJson(root, ModConfig.class) : null;
 					loaded = loaded != null ? loaded : new ModConfig();
 					String beforeNormalize = GSON.toJson(loaded);
@@ -141,12 +143,8 @@ public class ConfigStorage {
 		if (cfg == null) {
 			return null;
 		}
-		// Settings import does not own the current profile's native key bindings.
-		cfg.sneakKeybindsMigrated = true;
 		captureSaveMigrationInputs(cfgElement, cfg);
 		ConfigLegacyMigration.apply(cfgElement, cfg);
-		// Imports preserve their feature choices without adopting this profile's native keybinds.
-		if (cfg.extrasEnabled == null) cfg.extrasEnabled = false;
 		migrateLabelDefaults(cfg);
 		applyUiScaleDefaultsFromSystem(cfgElement, cfg);
 		markSaveMigrationApplied(cfg);
@@ -160,8 +158,6 @@ public class ConfigStorage {
 
 	public static ModConfig createDefaultConfig() {
 		ModConfig cfg = new ModConfig();
-		cfg.sneakKeybindsMigrated = true;
-		cfg.extrasRechecked = true;
 		cfg.saveMigrationVersion = SaveMigration.CURRENT_SAVE_MIGRATION_VERSION;
 		cfg.legacyColorLabelsForPresetMigration = false;
 		migrateLabelDefaults(cfg);
@@ -239,12 +235,6 @@ public class ConfigStorage {
 		}
 		if (cfg.importExportLastFolder.length() > 512) {
 			cfg.importExportLastFolder = cfg.importExportLastFolder.substring(0, 512);
-		}
-		if (cfg.toggleSneakStaySneakedInContainers == null) {
-			cfg.toggleSneakStaySneakedInContainers = true;
-		}
-		if (cfg.toggleSneakBetterInteractions == null) {
-			cfg.toggleSneakBetterInteractions = true;
 		}
 
 		if (cfg.waypointMenuSortOrder == null) {
@@ -447,12 +437,6 @@ public class ConfigStorage {
 		}
 		sanitizePinnedIcons(cfg);
 
-		if (cfg.toggleSneakIndicatorMode == null) {
-			cfg.toggleSneakIndicatorMode = cfg.crawlToggleSneakIndicator
-				? ModConfig.ToggleSneakIndicatorMode.WHEN_CRAWLING
-				: ModConfig.ToggleSneakIndicatorMode.OFF;
-		}
-		cfg.crawlToggleSneakIndicator = cfg.toggleSneakIndicatorMode != ModConfig.ToggleSneakIndicatorMode.OFF;
 
 		cfg.waypointMenuGuiScale = sanitizeWaypointMenuGuiScale(cfg.waypointMenuGuiScale);
 		cfg.ignoreMinecraftGuiScale = true;

@@ -12,13 +12,13 @@ class SettingsSearchUtilTest {
 	void toggleSneakSearchUsesInlineControlsInsteadOfPopupShortcuts() {
 		var entries = new java.util.ArrayList<SettingsSearchEntry>();
 		SettingsSearchIndex.addSyntheticEntries(entries);
-		assertFalse(entries.stream().anyMatch(e -> e.page() == SettingsScreen.Page.HOPLITE_EXTRAS));
-		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.HOPLITE_EXTRAS, "Toggle Sneak",
+		assertFalse(entries.stream().anyMatch(e -> e.page() == SettingsScreen.Page.HOPLITE));
+		SettingsSearchIndex.recordEntry(entries, SettingsScreen.Page.HOPLITE, "Toggle Sneak",
 			"Stay Sneaked in Containers", "Keeps Toggle Sneak active while inventory and container screens are open.");
 		var match = entries.get(entries.size() - 1);
 		assertEquals(SettingsSearchAction.JUMP, match.action());
 		assertEquals("Toggle Sneak", match.section());
-		assertEquals(SettingsScreen.Page.HOPLITE_EXTRAS, match.page());
+		assertEquals(SettingsScreen.Page.HOPLITE, match.page());
 	}
 
 	@Test
@@ -184,7 +184,7 @@ class SettingsSearchUtilTest {
 			productionEntry(SettingsScreen.Page.GENERAL, "General", "Sort order", "Applies on new waypoints and when opening the Waypoints menu.", 0),
 			productionEntry(SettingsScreen.Page.GENERAL, "UI", "UI Scale", "Menu size. The middle option adapts for lower resolutions.", 1),
 			productionEntry(SettingsScreen.Page.GENERAL, "UI", "Animations", "All enables full UI motion. Reduced stays non-disruptive and avoids motion that slows you down. None snaps UI changes.", 2),
-			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 3)
+			productionEntry(SettingsScreen.Page.HOPLITE, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 3)
 		);
 
 		assertEquals("UI Scale", topMatchLabel(entries, SettingsSearchUtil.normalizeText("make menu smaller")));
@@ -197,7 +197,7 @@ class SettingsSearchUtilTest {
 	void signPopupAndToggleMetadataPreferSignGuiPopupAndToggleSneak() {
 		List<SettingsSearchEntry> entries = List.of(
 			productionEntry(SettingsScreen.Page.KEYBINDS, "Menus & Utility", "Disable Sign GUI popup", "Toggles suppressing the Sign GUI popup on or off.", 0),
-			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 1),
+			productionEntry(SettingsScreen.Page.HOPLITE, "Extras", "Disable Sign GUI popup", "When ON, placing signs will not open the sign editor. A server can turn this feature off.", 1),
 			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak", "Toggles sneak on or off.", 2, SettingsSearchAction.JUMP)
 		);
 
@@ -234,7 +234,7 @@ class SettingsSearchUtilTest {
 	@Test
 	void searchablePagesIncludeTabbedSettings() {
 		List<SettingsScreen.Page> pages = SettingsSearchCoordinator.searchablePages();
-		assertTrue(pages.contains(SettingsScreen.Page.HOPLITE_EXTRAS));
+		assertTrue(pages.contains(SettingsScreen.Page.HOPLITE));
 		assertTrue(pages.contains(SettingsScreen.Page.TEMPLATES));
 		assertFalse(pages.contains(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST));
 	}
@@ -274,7 +274,7 @@ class SettingsSearchUtilTest {
 		List<SettingsSearchEntry> entries = List.of(
 			productionEntry(SettingsScreen.Page.GENERAL, "General", "Death waypoints", "Create a temporary waypoint at your death location.", 0),
 			productionEntry(SettingsScreen.Page.KEYBINDS, "Extras", "Toggle Sneak Keybind", "Open Toggle Sneak options.", 1, SettingsSearchAction.JUMP),
-			productionEntry(SettingsScreen.Page.HOPLITE_EXTRAS, "Extras", "Show hidden potion effects (HUD)", "When ON, effects with hideParticles=true still show on the HUD.", 2),
+			productionEntry(SettingsScreen.Page.HOPLITE, "Extras", "Show hidden potion effects (HUD)", "When ON, effects with hideParticles=true still show on the HUD.", 2),
 			productionEntry(SettingsScreen.Page.IMPORT, "Waypoints", "Export waypoints", "Save waypoint data to a file.", 3)
 		);
 

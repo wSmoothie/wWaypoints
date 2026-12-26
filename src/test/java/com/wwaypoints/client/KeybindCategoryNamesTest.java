@@ -22,7 +22,7 @@ class KeybindCategoryNamesTest {
 			found++;
 			assertTrue(names.has(older.group(1)), older.group(1));
 		}
-		assertEquals(3, found);
+		assertEquals(2, found);
 		var newer = Pattern.compile("fromNamespaceAndPath\\(\"wwaypoints\", \"(\\w+)\"\\)").matcher(source);
 		found = 0;
 		while (newer.find()) {
@@ -30,6 +30,6 @@ class KeybindCategoryNamesTest {
 			String key = "key.category.wwaypoints." + newer.group(1);
 			assertTrue(names.has(key), key);
 		}
-		assertEquals(3, found);
+		assertEquals(2, found);
 	}
 }

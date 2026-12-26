@@ -3,7 +3,6 @@
 
 import com.wwaypoints.WaypointsClient;
 import com.wwaypoints.client.ChatWaypointIntegration;
-import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.minecraft.client.Minecraft;
@@ -105,7 +104,7 @@ public final class WaypointsNeoForgeClientEvents {
 	}
 
 	//? if <26.1
-	private static void renderHud(RenderGuiEvent.Post event) { WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); ToggleSneakService.renderIndicator(event.getGuiGraphics(), WaypointsClient.getConfig()); }
+	private static void renderHud(RenderGuiEvent.Post event) { WaypointOverlayLabelRenderer.render(event.getGuiGraphics(), event.getPartialTick(), WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); com.wwaypoints.client.addon.HotbarNoticeRenderer.render(event.getGuiGraphics()); }
 
 	//? if >=1.20.5
 	private static void registerPayloadHandler(RegisterPayloadHandlersEvent event) { event.registrar(Integer.toString(WaypointsPolicyPayload.PROTOCOL_VERSION)).optional().playToClient(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC, (payload, context) -> WaypointsClient.acceptServerPolicy(payload)); }
