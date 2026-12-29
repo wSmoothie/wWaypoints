@@ -43,7 +43,6 @@ final class SettingsInitCoordinator {
 			}
 		}
 		screen.clearSettingsWidgets();
-		screen.toggleSneakDisclosure.clearLayout();
 		screen.tooltips.clear();
 		screen.headers.clear();
 		screen.rowTexts.clear();
@@ -222,7 +221,6 @@ final class SettingsInitCoordinator {
 		}
 
 		SettingsContentRows.applyContentScroll(screen);
-		screen.toggleSneakDisclosure.update(screen);
 	}
 }
 

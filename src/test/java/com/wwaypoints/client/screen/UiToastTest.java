@@ -44,6 +44,13 @@ class UiToastTest {
 		assertNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS + 5_000));
 	}
 
+	@Test void aNoticeCanAskForMoreTimeButNeverForLess() {
+		UiToast.postFor(UiToast.DEFAULT_LIFETIME_MS + 5_000, "a", "Restart", "Long", UiToast.Level.WARN, UiToast.Icon.INFO, 0L);
+		assertNotNull(UiToast.current(UiToast.DEFAULT_LIFETIME_MS + 4_999));
+		UiToast.postFor(1L, "a", "Restart", "Short", UiToast.Level.WARN, UiToast.Icon.INFO, 0L);
+		assertEquals(UiToast.DEFAULT_LIFETIME_MS, UiToast.current(1L).lifetimeMs());
+	}
+
 	@Test void explicitPreviewsWorkWhileMutedWithoutChangingPreferences() {
 		var config = new com.wwaypoints.client.ModConfig();
 		var preferences = config.notificationPreferences;

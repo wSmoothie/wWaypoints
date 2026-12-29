@@ -28,6 +28,9 @@
 	"environment": "client",
 	"accessWidener": "wwaypoints.accesswidener",
 	"entrypoints": {
+		"preLaunch": [
+			"com.wwaypoints.fabric.WTrappingEarlyLoader"
+		],
 		"main": [
 			"com.wwaypoints.WaypointsMod"
 		],

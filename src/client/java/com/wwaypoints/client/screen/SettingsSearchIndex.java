@@ -130,7 +130,7 @@ final class SettingsSearchIndex {
 			entry.label(),
 			entry.description(),
 			entry.section(),
-			entry.page() != null ? entry.page().label : "",
+			entry.extension() != null ? entry.extension().label() : entry.page() != null ? entry.page().label : "",
 			entry.keywords(),
 			entry.action() == SettingsSearchAction.JUMP,
 			entry.ordinal(),
@@ -199,8 +199,8 @@ final class SettingsSearchIndex {
 		for (SettingsSearchResult result : results) {
 			SettingsSearchEntry entry = result.entry();
 			String key = entry.action() == SettingsSearchAction.JUMP
-				? settingKey(entry.page(), entry.section(), entry.label()) : actionResultKey(entry);
-			if (keys.add(key) && labels.add(entry.page() + ":" + SettingsSearchUtil.normalizeText(entry.label()))) visible.add(entry.action() == SettingsSearchAction.JUMP ? result : canonicalActionResult(result));
+				? entry.owner() + ":" + settingKey(entry.page(), entry.section(), entry.label()) : actionResultKey(entry);
+			if (keys.add(key) && labels.add(entry.owner() + ":" + SettingsSearchUtil.normalizeText(entry.label()))) visible.add(entry.action() == SettingsSearchAction.JUMP ? result : canonicalActionResult(result));
 		}
 		return List.copyOf(visible);
 	}

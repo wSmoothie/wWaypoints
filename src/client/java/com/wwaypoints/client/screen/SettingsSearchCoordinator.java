@@ -37,6 +37,8 @@ final class SettingsSearchCoordinator {
 		boolean previousIndexingMode = screen.searchIndexingMode;
 		SettingsScreen.Page previousIndexPage = screen.searchIndexPage;
 		String previousIndexSection = screen.searchIndexSection;
+		SettingsExtensions.Entry previousExtension = SettingsExtensions.active(screen);
+		SettingsExtensions.clearActive(screen);
 		screen.searchIndexingMode = true;
 
 		for (SettingsScreen.Page page : searchablePages()) {
@@ -46,6 +48,19 @@ final class SettingsSearchCoordinator {
 			screen.currentSectionHeader = page.label;
 			SettingsPageRouter.buildRows(screen, startY, btnH, rowGap);
 		}
+
+		for (SettingsExtensions.Entry extension : SettingsExtensions.searchableEntries()) {
+			int first = screen.searchState.entries().size();
+			SettingsExtensions.activate(screen, extension);
+			screen.page = SettingsScreen.Page.GENERAL;
+			screen.searchIndexPage = SettingsScreen.Page.GENERAL;
+			screen.searchIndexSection = extension.label();
+			SettingsExtensions.buildActive(screen, startY, btnH, rowGap);
+			List<SettingsSearchEntry> added = screen.searchState.entries().subList(first, screen.searchState.entries().size());
+			added.replaceAll(entry -> entry.withExtension(extension));
+		}
+		SettingsExtensions.clearActive(screen);
+		if (previousExtension != null) SettingsExtensions.activate(screen, previousExtension);
 
 		screen.searchState.addSyntheticEntries();
 		List<SettingsSearchEntry> snapshot = List.copyOf(screen.searchState.entries());
@@ -73,10 +88,6 @@ final class SettingsSearchCoordinator {
 	static void openResult(SettingsScreen screen, SettingsSearchEntry entry) {
 		if (entry != null && entry.page() != null) {
 			SettingsExtensions.clearActive(screen);
-			if (entry.page() == SettingsScreen.Page.HOPLITE_EXTRAS
-				&& SettingsToggleSneakSection.isAdvancedResult(entry.section(), entry.label())) {
-				screen.toggleSneakDisclosure.reveal();
-			}
 			if (entry.page() == SettingsScreen.Page.IMPORT) {
 				screen.importSubTab = importSubTabForSection(entry.section());
 			}
@@ -85,6 +96,7 @@ final class SettingsSearchCoordinator {
 			} else if (entry.action() == SettingsSearchAction.OPEN_PAGE && !"Cycle Options".equals(entry.label())) {
 				clearAndOpenPage(screen, entry.page());
 			} else {
+				if (entry.extension() != null) SettingsExtensions.activate(screen, entry.extension());
 				screen.page = entry.page();
 				screen.jumpHighlightPage = entry.page();
 				screen.jumpHighlightSection = entry.section();
@@ -103,17 +115,6 @@ final class SettingsSearchCoordinator {
 
 	static void clearState(SettingsScreen screen) {
 		screen.searchState.clear();
-	}
-
-	static void openToggleSneakOptions(SettingsScreen screen) {
-		clearState(screen);
-		screen.contentScroll = 0;
-		screen.page = SettingsScreen.Page.HOPLITE_EXTRAS;
-		screen.jumpHighlightPage = screen.page;
-		screen.jumpHighlightSection = "Toggle Sneak";
-		screen.jumpHighlightLabel = "Toggle Sneak Keybind";
-		screen.jumpHighlightUntilMs = System.currentTimeMillis() + 1000L;
-		screen.init();
 	}
 
 	static void clearAndOpenPage(SettingsScreen screen, SettingsScreen.Page targetPage) {

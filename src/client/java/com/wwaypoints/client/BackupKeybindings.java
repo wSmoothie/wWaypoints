@@ -56,7 +56,7 @@ public final class BackupKeybindings {
                 int split = inputSeparator(line);
                 if (!line.startsWith("key_") || split < 4) continue;
                 String name = line.substring(4, split);
-                if (name.equals("key.sneak") || name.startsWith("key.wwaypoints.") || presetNames.contains(name))
+                if (name.equals("key.sneak") || name.startsWith("key.wwaypoints.") || name.startsWith("key.wtrapping.") || presetNames.contains(name))
                     bindings.addProperty(name, line.substring(split + 1));
             }
         }
@@ -114,6 +114,7 @@ public final class BackupKeybindings {
                 if (!Files.exists(file)) return;
                 if (Files.size(file) > 1024 * 1024) throw new IOException("Key-binding snapshot exceeds limit.");
                 pending = validate(JsonParser.parseString(Files.readString(file)).getAsJsonObject());
+                com.wwaypoints.client.addon.ExtrasHandoff.repairRestoredSneak(pending);
             }
             if (pending == null || client == null || client.options == null) return;
             Set<String> owned = new HashSet<>(), registered = new HashSet<>();
@@ -133,6 +134,11 @@ public final class BackupKeybindings {
         } catch (IOException | RuntimeException failure) {
             throw new IllegalStateException("wWaypoints key bindings could not be restored. Existing options have a recovery copy in wwaypoints-backups.", failure);
         }
+    }
+
+    /** Rewrites only the given bindings, keeping a copy of the previous options at {@code recovery}. */
+    public static void applyBindings(Minecraft client, Map<String, String> bindings, Path recovery) throws IOException {
+        applyBindings(client, bindings, bindings.keySet(), recovery);
     }
 
     /** Let Minecraft parse loader-specific key/modifier encodings after a narrow, recoverable file merge. */

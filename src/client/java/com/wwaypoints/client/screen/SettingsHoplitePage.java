@@ -57,8 +57,4 @@ final class SettingsHoplitePage {
 	static void applyMasterToggle(ModConfig config, boolean enabled) {
 		config.hopliteEnabled = enabled;
 	}
-
-	static void buildExtras(SettingsScreen screen, int startY, int btnH, int rowGap) {
-        SettingsExtrasPage.build(screen, startY, btnH, rowGap);
-    }
 }

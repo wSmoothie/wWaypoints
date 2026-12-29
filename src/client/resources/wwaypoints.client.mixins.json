@@ -10,13 +10,8 @@
     "ChatListenerCoordsMixin",
     "HopliteCaptureCommandsMixin",
     "HopliteMenuScanMixin",
-    "BlockItemInvoker",
-    "ClientPacketListenerSignGuiMixin",
     "SignTextPrivacyMixin",
     "AnvilTextPrivacyMixin",
-    "NickHiderPlayerInfoMixin",
-    "NickHiderPlayerNameMixin",
-    "NickHiderTabNameMixin",
     //? if >=1.21.2
     //? if >=1.20.5
     "FontManagerAccessor",
@@ -25,7 +20,6 @@
     "FontSetAccessor",
     "GameRendererAccessor",
     "MinecraftFpsAccessor",
-    "GuiHiddenPotionEffectsMixin",
     //? if forge && >=26.2
     //"ForgeLevelRendererSubmitMixin",
     //? if >=1.21.6 {
@@ -48,30 +42,23 @@
     "ToastOverlayMixin",
     "KeyMappingClickModifierMixin",
     "KeyMappingCompareToMixin",
-    "KeyBindsListExtrasMixin",
     //? if <1.21.5 {
     //"LegacyRenderStateShardAccessor",
     //"LegacyRenderTypeInvoker",
     //?}
     //? if =1.21.9
     //"LevelRendererWorldRenderMixin",
-    "KeyboardInputToggleSneakMixin",
     //? if >=1.20.5
     "MinecraftFontManagerAccessor",
-    "MinecraftToggleSneakUseItemMixin",
     "OptionsKeyMappingsAccessor",
-    "VanillaSneakOptionMixin",
-    "VanillaSneakHoldMixin",
-    "PlayerToggleSneakSecondaryUseMixin",
     //? if >=26.2
     "RealmsMainScreenMixin",
     //? if >=1.21.11 {
     "RenderSetupAccessor",
     "RenderSetupTextureBindingAccessor",
     "RenderTypeAccessor",
-    "RenderTypeInvoker",
+    "RenderTypeInvoker"
     //?}
-    "ToggleKeyMappingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

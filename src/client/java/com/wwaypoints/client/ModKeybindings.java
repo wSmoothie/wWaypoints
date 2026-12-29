@@ -22,20 +22,16 @@ public final class ModKeybindings {
 	//? if >=1.21.9 {
 	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "wwaypoints"));
 	private static final KeyMapping.Category KEY_CATEGORY_CREATE = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "create_waypoint"));
-	private static final KeyMapping.Category KEY_CATEGORY_EXTRAS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wwaypoints", "extras"));
 	//?} else {
 	/*private static final String KEY_CATEGORY = "key.categories.wwaypoints";
 	private static final String KEY_CATEGORY_CREATE = "key.categories.wwaypoints.create_waypoint";
-	private static final String KEY_CATEGORY_EXTRAS = "key.categories.wwaypoints.extras";
 	*///?}
 
 	private KeyMapping createWaypoint;
 	private KeyMapping openWaypointMenu;
 	private KeyMapping openWaypointSettings;
-	private KeyMapping toggleSneak;
 	private KeyMapping hideWaypoints;
 	private KeyMapping clearUnlocked;
-	private KeyMapping signGuiPopupToggle;
 	private final Map<String, KeyMapping> presetCreateKeys = new LinkedHashMap<>();
 	private boolean initialRegistrationComplete;
 	private long syncedPresetRevision = -1L;
@@ -56,12 +52,6 @@ public final class ModKeybindings {
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
-		toggleSneak = registerLoader(new KeyMapping(
-			"key.wwaypoints.toggle_sneak",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY_EXTRAS
-		));
 		hideWaypoints = registerLoader(new KeyMapping(
 			"key.wwaypoints.hide_waypoints",
 			InputConstants.Type.KEYSYM,
@@ -73,12 +63,6 @@ public final class ModKeybindings {
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
-		));
-		signGuiPopupToggle = registerLoader(new KeyMapping(
-			"key.wwaypoints.sign_gui_popup_toggle",
-			InputConstants.Type.KEYSYM,
-			GLFW.GLFW_KEY_UNKNOWN,
-			KEY_CATEGORY_EXTRAS
 		));
 		syncPresetCreateKeybindings();
 		initialRegistrationComplete = true;
@@ -96,20 +80,12 @@ public final class ModKeybindings {
 		return openWaypointSettings;
 	}
 
-	public KeyMapping toggleSneak() {
-		return toggleSneak;
-	}
-
 	public KeyMapping hideWaypoints() {
 		return hideWaypoints;
 	}
 
 	public KeyMapping clearUnlocked() {
 		return clearUnlocked;
-	}
-
-	public KeyMapping signGuiPopupToggle() {
-		return signGuiPopupToggle;
 	}
 
 	public void reloadPresetCreateKeybindings() {
@@ -187,14 +163,13 @@ public final class ModKeybindings {
 			createWaypoint,
 			openWaypointMenu,
 			openWaypointSettings,
-			toggleSneak,
 			hideWaypoints,
-			clearUnlocked,
-			signGuiPopupToggle
+			clearUnlocked
 		}) {
 			if (mapping != null) mappings.add(mapping);
 		}
 		mappings.addAll(presetCreateKeys.values());
+		mappings.addAll(com.wwaypoints.client.addon.AddonHooks.keys());
 		return java.util.List.copyOf(mappings);
 	}
 
@@ -223,10 +198,8 @@ public final class ModKeybindings {
 			createWaypoint,
 			openWaypointMenu,
 			openWaypointSettings,
-			toggleSneak,
 			hideWaypoints,
-			clearUnlocked,
-			signGuiPopupToggle
+			clearUnlocked
 		}) {
 			if (mapping == null) {
 				continue;

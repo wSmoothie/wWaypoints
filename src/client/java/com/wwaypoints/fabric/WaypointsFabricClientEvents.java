@@ -2,7 +2,6 @@
 package com.wwaypoints.fabric;
 
 import com.wwaypoints.WaypointsClient;
-import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.render.WaypointOverlayLabelRenderer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -43,9 +42,9 @@ public final class WaypointsFabricClientEvents {
 	}
 
 	//? if >=1.21 && <26.1
-	private static void registerHud() { HudRenderCallback.EVENT.register((graphics, tickDelta) -> { WaypointOverlayLabelRenderer.render(graphics, tickDelta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); ToggleSneakService.renderIndicator(graphics, WaypointsClient.getConfig()); }); }
+	private static void registerHud() { HudRenderCallback.EVENT.register((graphics, tickDelta) -> { WaypointOverlayLabelRenderer.render(graphics, tickDelta, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); com.wwaypoints.client.addon.HotbarNoticeRenderer.render(graphics); }); }
 	//? if <1.21
-	//private static void registerHud() { HudRenderCallback.EVENT.register((graphics, partialTick) -> { WaypointOverlayLabelRenderer.render(graphics, partialTick, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); ToggleSneakService.renderIndicator(graphics, WaypointsClient.getConfig()); }); }
+	//private static void registerHud() { HudRenderCallback.EVENT.register((graphics, partialTick) -> { WaypointOverlayLabelRenderer.render(graphics, partialTick, WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig()); com.wwaypoints.client.addon.HotbarNoticeRenderer.render(graphics); }); }
 
 	//? if >=1.20.5 && <26.1
 	private static void registerPolicyReceiver() { PayloadTypeRegistry.playS2C().register(WaypointsPolicyPayload.TYPE, WaypointsPolicyPayload.CODEC); ClientPlayNetworking.registerGlobalReceiver(WaypointsPolicyPayload.TYPE, (payload, context) -> WaypointsClient.acceptServerPolicy(payload)); }

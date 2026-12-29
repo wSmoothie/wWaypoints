@@ -22,26 +22,27 @@ final class SettingsSearchResultsPage {
 				screen.panelLeft() + 24, screen.panelWidth() - 48, btnH);
 			return;
 		}
-		var groups = new LinkedHashMap<SettingsScreen.Page, List<SettingsSearchEntry>>();
+		var groups = new LinkedHashMap<Object, List<SettingsSearchEntry>>();
 		for (SettingsSearchResult result : results)
-			groups.computeIfAbsent(result.entry().page(), ignored -> new ArrayList<>()).add(result.entry());
+			groups.computeIfAbsent(result.entry().owner(), ignored -> new ArrayList<>()).add(result.entry());
 		for (var group : groups.entrySet()) {
-			y = SettingsContentRows.addHeader(screen, y, SettingsNavigationModel.sidebarLabelFor(group.getKey()) + " (" + group.getValue().size() + ")");
+			SettingsSearchEntry first = group.getValue().get(0);
+			y = SettingsContentRows.addHeader(screen, y, first.ownerLabel() + " (" + group.getValue().size() + ")");
 			for (SettingsSearchEntry entry : group.getValue()) {
 				Runnable open = () -> SettingsSearchCoordinator.openResult(screen, entry);
 				UiTextureButton button = new UiTextureButton(0, 0, 24, btnH, Component.literal("Open " + entry.label()),
 					() -> OPEN_ICON, 16, 0, open);
 				String section = entry.section();
 				String description = entry.description();
-				if (section != null && !section.isBlank() && !section.equalsIgnoreCase(group.getKey().label)
-					&& !section.equalsIgnoreCase(SettingsNavigationModel.sidebarLabelFor(group.getKey()))
+				if (section != null && !section.isBlank() && !section.equalsIgnoreCase(first.extension() != null ? first.ownerLabel() : first.page().label)
+					&& !section.equalsIgnoreCase(first.ownerLabel())
 					&& !section.equalsIgnoreCase(entry.label()))
 					description = section + " - " + description;
 				int rowY = y;
 				y = SettingsRowControls.addActionRow(screen, y, btnH, rowGap, entry.label(), description, button, open);
 				screen.addRowActionTarget(new RowActionTarget(screen.panelLeft() + 8, rowY - 4,
 					screen.panelWidth() - 16, y - rowY, open));
-				screen.putTip(button, "Open " + SettingsNavigationModel.sidebarLabelFor(entry.page()) + " / " + entry.section());
+				screen.putTip(button, "Open " + entry.ownerLabel() + " / " + entry.section());
 			}
 			y += 6;
 		}

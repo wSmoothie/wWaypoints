@@ -34,10 +34,8 @@ public final class WaypointKeybindHandler {
 
 	public void tick(Minecraft client) {
 		handleOpenSettings(client);
-		handleToggleSneak(client);
 		handleHideWaypoints(client);
 		handleFolderNavigation(client);
-		handleSignPopupToggle(client);
 		handleClearUnlocked(client);
 	}
 
@@ -50,8 +48,8 @@ public final class WaypointKeybindHandler {
 		ModKeybindings keys = context.keybindings();
 		boolean attempted = false;
 		for (net.minecraft.client.KeyMapping key : new net.minecraft.client.KeyMapping[] {
-			keys.openWaypointMenu(), keys.openWaypointSettings(), keys.createWaypoint(), keys.toggleSneak(),
-			keys.hideWaypoints(), keys.clearUnlocked(), keys.signGuiPopupToggle()
+			keys.openWaypointMenu(), keys.openWaypointSettings(), keys.createWaypoint(),
+			keys.hideWaypoints(), keys.clearUnlocked()
 		}) {
 			if (key != null) attempted |= KeybindModifierGuard.drainClicks(key);
 		}
@@ -82,13 +80,6 @@ public final class WaypointKeybindHandler {
 		}
 	}
 
-	private void handleToggleSneak(Minecraft client) {
-		while (KeybindModifierGuard.consumeClick(context.keybindings().toggleSneak())) {
-			ToggleSneakService.toggle(client);
-		}
-		ToggleSneakService.tickKeybindOverrides(client, context.config());
-	}
-
 	private void handleHideWaypoints(Minecraft client) {
 		while (KeybindModifierGuard.consumeClick(context.keybindings().hideWaypoints())) {
 			ModConfig config = context.config();
@@ -115,22 +106,6 @@ public final class WaypointKeybindHandler {
 			context::notifyNavigationChanged,
 			message -> showActionbarFeedback(client, message)
 		);
-	}
-
-	private void handleSignPopupToggle(Minecraft client) {
-		while (KeybindModifierGuard.consumeClick(context.keybindings().signGuiPopupToggle())) {
-			if (!ServerFeaturePolicy.allows(WaypointsFeature.SIGN_MODIFICATIONS)) continue;
-			ModConfig config = context.config();
-			if (!ExtraFeatures.enabled(config)) {
-				continue;
-			}
-			config.signGuiPopup = !config.signGuiPopup;
-			context.saveConfig();
-			if (client.gui != null) {
-				// ON means the sign editor is now suppressed, matching the "Disable Sign GUI popup" toggle.
-				showActionbarFeedback(client, Component.literal("Disable Sign GUI Popup: " + (config.signGuiPopup ? "OFF" : "ON")));
-			}
-		}
 	}
 
 	private void handleClearUnlocked(Minecraft client) {

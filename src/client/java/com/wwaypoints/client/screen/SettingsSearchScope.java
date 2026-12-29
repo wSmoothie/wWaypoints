@@ -35,7 +35,7 @@ enum SettingsSearchScope {
 			case GENERAL -> page == SettingsScreen.Page.GENERAL
 				|| page == SettingsScreen.Page.NOTIFICATIONS
 				|| page == SettingsScreen.Page.KEYBINDS || page == SettingsScreen.Page.HOPLITE
-				|| page == SettingsScreen.Page.SHARING || page == SettingsScreen.Page.HOPLITE_EXTRAS;
+				|| page == SettingsScreen.Page.SHARING;
 			default -> SettingsNavigationModel.sidebarOf(page) == sidebarPage;
 		};
 	}

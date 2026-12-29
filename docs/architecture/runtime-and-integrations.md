@@ -59,69 +59,57 @@ positions use a nearest free cell. `SystemFolderService` owns death/Hoplite fold
 `HopliteAutoPickService` and `HopliteWaypointStyle`. Temporary marker appearance
 and cleanup are distinct from `hoplite/` Party membership reconciliation.
 
-## Input and toggle sneak
+## Input and add-ons
 
-`ExtraFeatures` owns the `extrasEnabled` opt-in, default off for new configurations.
-Legacy active settings or restored sign/Toggle Sneak bindings enable it once; explicit
-opt-outs survive reload/import. Values every old release saved (hidden potion icons, advanced
-sneak options) are insufficient. `extrasRechecked` runs that check once more on configs an
-earlier, broader migration opted in, and turns Extras off when nothing shows it was used.
-Configs without the `singleWaypointDefaults` key (written by 0.3 through 0.8.1) keep their choice.
-The master gates sign suppression, toggle sneak, Nick Hider and hidden potion HUD icons
-without erasing individual preferences. Vanilla sneak controls remain native while off.
-`ExtraKeybindVisibility` and `KeyBindsListExtrasMixin` filter disabled extra rows before
-vanilla builds keybind category headers; mappings stay registered and saved.
+Toggle Sneak, sign-popup suppression, Nick Hider and hidden potion HUD icons live in the
+separate wTrapping mod, which requires wWaypoints. `addon/AddonHooks` gives add-ons key
+registration, client ticks and hotbar text without loader-specific code; its ticks run before
+the server policy gate, so add-ons check `ServerFeaturePolicy` themselves. Add-on pages use
+`SettingsExtensions`, and notices use `UiToast`.
+
+wWaypoints alone decides compatibility. `assets/wwaypoints/wtrapping-versions.txt` holds the
+supported wTrapping versions, for example `>=0.1.0 <0.3.0`; edit it when a release changes what
+wTrapping uses. `addon/WTrappingVersions` applies it to downloads, and wTrapping calls it at startup.
+wTrapping names no wWaypoints version and stays off when the class is missing or refuses it, so it
+is safe beside releases that still have Extras. Ship that class only in the release that removes them.
+
+`addon/ExtrasHandoff` keeps the former Extras choices. `ConfigStorage.load` captures them, with
+their key bindings from `options.txt`, into `wwaypoints/config/extras-for-wtrapping.json`
+before the removed fields are dropped. It writes only for players who had Extras on, and only
+once. wTrapping imports the file.
+
+For those players `addon/WTrappingInstaller` downloads wTrapping from Modrinth to `<game>/mods`,
+once: a removed or switched-off copy is not put back, and a failed download is retried on the
+next start. `addon/WTrappingDownload` accepts only files of `PROJECT_ID` with a matching
+checksum whose metadata names a supported wTrapping version.
+On Fabric, `fabric/WTrappingEarlyLoader` waits for this at `preLaunch`, ten seconds at most, and
+adds the jar and its mixin config to the running loader, so it works in that same start. It
+relies on loader internals; on any failure wTrapping loads on the next start. That session's
+mod list lacks wTrapping, so its assets come from the built-in pack in its own jar. Forge and
+NeoForge fix their mods earlier: `addon/ExtrasMove` downloads in the background and asks for one restart.
+The classes that run at `preLaunch` must not touch Minecraft classes.
+
+While wTrapping is not running, `ExtrasMove` gives a player whose normal sneak key was moved
+to the old Toggle Sneak key that key back once, after a recovery copy of `options.txt`, and
+shows one notice. wTrapping reverses this on import. Backups from before the move get the same repair.
 
 `KeybindModifierGuard` records input-time modifier/capture metadata, consumes
 accepted clicks and drains rejected ones. Shift stays unblocked. Quick-create
 clicks and holds also allow the configured Sneak key as the sole blocking modifier.
-Toggle Sneak accepts held modifiers but still requires eligible fresh presses and
+One add-on key set through `AddonHooks.acceptModifiers` accepts held modifiers but still requires fresh presses and
 honors text capture. Raw held-key paths use blocking/capture guards.
 Release/reset paths clear metadata so old presses cannot replay later.
-
-`VanillaSneakOptionMixin` replaces Minecraft's sneak-mode selector with a wWaypoints link to Extras while enabled.
-`VanillaSneakHoldMixin` makes the native sneak mapping use Hold while Extras and the mod are permitted,
-without changing the saved vanilla mode. `SneakKeybindMigration` runs once after registration:
-old vanilla Toggle moves its key to the mod binding and clears Hold unless a custom mod key
-already exists. Fresh configs and settings imports skip that conversion. Turning Extras off
-restores a missing native sneak binding from the mod binding, preserving the saved native mode.
 
 `compat/FlashbackInputCompat` optionally reads Flashback ImGui keyboard capture
 through reflection, including the relocated package. Its editor may capture typing
 without opening a Minecraft screen. Captured held actions stay blocked until release;
 absent optional mods preserve ordinary gameplay.
 
-`ToggleSneakService` owns state/indicator; narrow input, container and interaction
-mixins apply effective behavior. `KeyboardInputToggleSneakMixin` combines the toggle
-with the native sneak-key read. Leave `LocalPlayer.isShiftKeyDown()` vanilla: crouch
-calculation must observe the previous input before keyboard input updates, including
-on toggle transitions. Directional input and movement math remain vanilla.
-`MinecraftToggleSneakUseItemMixin` wraps item-use
-operations: each path calls the chained operation exactly once, preserving other
-mods' wrappers.
-
 Focused regressions: `KeybindModifierGuardTest`,
-`ToggleSneakUseItemMixinCompatibilityTest`, `FloatingWaypointRemovalTest`,
+`ExtrasHandoffTest`, `WTrappingInstallerTest`, `FloatingWaypointRemovalTest`,
 `StandingWaypointSupportTest`, `DeathWaypointServiceTest`,
 `DeathWaypointPlacementTest`, `ChatCoordinateServiceTest` and
 `ChatSystemMessageCompatibilityTest`.
-
-## Local account appearance
-
-`NickHider` supplies a private, texture-only `PlayerInfo` from the signed-in account
-profile, resolved off the render thread. Extras exposes `nickHider`,
-default off; ordinary config serialization, settings import/export and reset retain it.
-`NickHiderPlayerInfoMixin` substitutes only the local player's skin/model/cape/elytra
-lookups. `skin/PlayerSkinPreview` can supply a cached MCHeads body while vanilla loads;
-arm model metadata comes from the account profile, and capes/elytra remain native.
-Resolved native skins take priority; missing metadata or legacy bodies retain vanilla.
-The private entry bypasses the
-hook to avoid recursion. Nameplate and tab-name mixins show the account name without
-rewriting server profiles, UUIDs, teams, signed chat or other players. Server-authored
-chat text and custom overlays are outside these native display hooks. Entire-mod
-policy disables the presentation override without changing the saved preference.
-`NickHiderTest` covers defaults, settings round trips, local identity selection and
-native hook contracts; nicked-server appearance still requires hands-on verification.
 
 ## Server feature policy
 
@@ -140,7 +128,7 @@ strings, covering automatic rename prefill and the unchanged-name comparison.
 defines optional `wwaypoints:policy`: version byte followed by an unsigned Minecraft
 VarInt mask. [`WaypointsFeature`](../../src/main/java/com/wwaypoints/protocol/WaypointsFeature.java)
 assigns stable bits for the entire mod (`0x01`), sneak (`0x02`) and sign (`0x04`)
-modifications. Unassigned bits do not gate features. Malformed/unsupported payloads
+modifications, and wTrapping (`0x08`). The last three restrict wTrapping features. Unassigned bits do not gate features. Malformed/unsupported payloads
 retain the last valid policy.
 
 Native loader adapters register the optional payload; `ServerFeaturePolicy` owns
@@ -150,9 +138,8 @@ cooperative enforcement; modified clients can ignore it.
 
 - The entire-mod bit gates ticks, commands, screens and rendering. Blocked input is
   consumed before the tick gate to prevent replay when restrictions lift.
-- The sneak bit gates container/interaction/override extras. Basic Toggle Sneak and
-  its indicator remain available outside GUIs.
-- The sign bit independently gates saved sign-popup suppression preferences.
+- wTrapping applies the sneak, sign and wTrapping bits. wWaypoints shows their notices only
+  while wTrapping is installed.
 - Effective restrictions never overwrite player configuration.
 
 `ServerPolicyFeedback` owns styled, lock-icon notices when effective restrictions

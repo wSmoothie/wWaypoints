@@ -18,7 +18,7 @@ public final class ForgeGuiWaypointOverlayMixin {
 	private void wwaypoints$renderOverlay(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
 		WaypointOverlayLabelRenderer.render(graphics, delta,
 			WaypointsClient.getRenderWaypointManager(), WaypointsClient.getConfig());
-		WaypointsClient.renderToggleSneakIndicator(graphics);
+		com.wwaypoints.client.addon.HotbarNoticeRenderer.render(graphics);
 	}
 }
 *///?}

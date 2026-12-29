@@ -56,10 +56,6 @@ public final class ServerFeaturePolicy {
 		return (disabledMask() & WaypointsFeature.ENTIRE_MOD.mask()) == 0;
 	}
 
-	public static boolean suppressesSignEditor(ModConfig config) {
-		return allows(WaypointsFeature.SIGN_MODIFICATIONS) && ExtraFeatures.enabled(config) && !config.signGuiPopup;
-	}
-
 	public static int disabledMask() {
 		return disabledMask | developerDisabledMask();
 	}

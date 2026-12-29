@@ -70,7 +70,6 @@ final class SettingsScreenRenderCoordinator {
 		renderSettingsShell(screen, guiGraphics, sidebarX0, sidebarX1, panelX0, panelX1);
 		SettingsNavigationRenderCoordinator.renderSettingsNavigation(screen, guiGraphics, mx, my);
 		SettingsContentRows.updateDynamicContentActive(screen);
-		screen.toggleSneakDisclosure.update(screen);
 
 		for (GuiEventListener child : screen.children()) {
 			if (!(child instanceof AbstractWidget w && (screen.contentBaseY.containsKey(w) || screen.composerPropsScrollWidgets.contains(w))) && child instanceof Renderable r) {
@@ -100,16 +99,12 @@ final class SettingsScreenRenderCoordinator {
 			}
 
 			{
-				boolean revealClip = screen.toggleSneakDisclosure.ownsLayout(screen);
-				if (revealClip) guiGraphics.enableScissor(screen.scFloor(panelX0), screen.scFloor(screen.contentTop),
-					screen.scCeil(panelX1), screen.scCeil(screen.toggleSneakDisclosure.clipBottom(screen)));
 				SettingsContentRows.renderRowTextsWrapped(screen, guiGraphics);
 				for (GuiEventListener childxx : screen.children()) {
 					if (childxx instanceof AbstractWidget w && screen.contentBaseY.containsKey(w) && childxx instanceof Renderable r) {
 						com.wwaypoints.client.compat.GuiCompat.render(r, guiGraphics, mx, my, delta);
 					}
 				}
-				if (revealClip) guiGraphics.disableScissor();
 			}
 
 			screen.renderJumpHighlight(guiGraphics);

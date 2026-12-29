@@ -14,7 +14,6 @@ final class ConfigLegacyMigration {
 		}
 		JsonObject obj = root.getAsJsonObject();
 		boolean shouldSave = applyLegacyGeneralDefaults(obj, cfg);
-		shouldSave |= ExtraFeatures.migrate(obj, cfg);
 		shouldSave |= applyLegacyEditorPreferences(obj, cfg);
 		shouldSave |= applyLegacyHideWaypointCycle(obj, cfg);
 		shouldSave |= ConfigStorage.sanitizeColorRules(cfg);
@@ -54,9 +53,6 @@ final class ConfigLegacyMigration {
 			cfg.menuBackgroundDarknessPercent = 50;
 			shouldSave = true;
 		}
-		if (migrateToggleSneakOptions(obj, cfg)) {
-			shouldSave = true;
-		}
 		// menuBackgroundBlur removed in 0.3.0-dev; ignore if present.
 
 		if (!obj.has("hopliteEnabled")) {
@@ -78,29 +74,6 @@ final class ConfigLegacyMigration {
 			shouldSave = true;
 		}
 		return shouldSave;
-	}
-
-	private static boolean migrateToggleSneakOptions(JsonObject obj, ModConfig cfg) {
-		if (cfg == null) {
-			return false;
-		}
-		boolean changed = false;
-		boolean legacyEnabled = true;
-		if (obj.has("toggleSneakImprovements")) {
-			try {
-				legacyEnabled = obj.get("toggleSneakImprovements").getAsBoolean();
-			} catch (Exception ignored) {
-			}
-		}
-		if (!obj.has("toggleSneakStaySneakedInContainers") || cfg.toggleSneakStaySneakedInContainers == null) {
-			cfg.toggleSneakStaySneakedInContainers = legacyEnabled;
-			changed = true;
-		}
-		if (!obj.has("toggleSneakBetterInteractions") || cfg.toggleSneakBetterInteractions == null) {
-			cfg.toggleSneakBetterInteractions = legacyEnabled;
-			changed = true;
-		}
-		return changed;
 	}
 
 	private static boolean applyLegacyEditorPreferences(JsonObject obj, ModConfig cfg) {

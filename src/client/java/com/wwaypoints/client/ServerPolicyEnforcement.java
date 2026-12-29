@@ -12,9 +12,6 @@ public final class ServerPolicyEnforcement {
 	private ServerPolicyEnforcement() {}
 
 	public static void apply(Minecraft client) {
-		if (!ServerFeaturePolicy.allowsMod()) {
-			ToggleSneakService.forceDisable(client);
-		}
 		if (!ServerFeaturePolicy.allowsMod() && client != null) {
 			Screen screen = ClientScreenCompat.screen(client);
 			boolean devControls = screen instanceof SettingsScreen settings && settings.isDeveloperPageActive();

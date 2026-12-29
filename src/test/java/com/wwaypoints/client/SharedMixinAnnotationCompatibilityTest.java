@@ -21,7 +21,7 @@ final class SharedMixinAnnotationCompatibilityTest {
             var config = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
                 .getAsJsonObject();
             String prefix = config.get("package").getAsString().replace('.', '/') + "/";
-            int redirects = 0;
+            int inspected = 0;
             for (String section : new String[] {"client", "mixins"}) {
                 if (!config.has(section)) continue;
                 for (var name : config.getAsJsonArray(section)) {
@@ -30,11 +30,11 @@ final class SharedMixinAnnotationCompatibilityTest {
                         assertNotNull(bytecode, resource);
                         var mixin = new ClassNode();
                         new ClassReader(bytecode).accept(mixin, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
+                        inspected++;
                         for (var method : mixin.methods) {
                             if (method.visibleAnnotations == null) continue;
                             for (var annotation : method.visibleAnnotations) {
                                 if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Redirect;")) continue;
-                                redirects++;
                                 String location = resource + "#" + method.name;
                                 assertTrue(value(annotation, "at") instanceof AnnotationNode,
                                     location + ": Quilt MixinExtras requires scalar Redirect.at bytecode");
@@ -46,7 +46,7 @@ final class SharedMixinAnnotationCompatibilityTest {
                     }
                 }
             }
-            assertTrue(redirects > 0, "The configured HUD redirect must be inspected, not an empty class scan");
+            assertTrue(inspected > 0, "The configured mixins must be inspected, not an empty class scan");
         }
     }
 

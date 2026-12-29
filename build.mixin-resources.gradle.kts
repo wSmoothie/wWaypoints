@@ -91,28 +91,16 @@ tasks.named<ProcessResources>("processResources") {
 			"ChatListenerCoordsMixin",
 			"HopliteCaptureCommandsMixin",
 			"HopliteMenuScanMixin",
-			"BlockItemInvoker",
-			"ClientPacketListenerSignGuiMixin",
 			"SignTextPrivacyMixin",
 			"AnvilTextPrivacyMixin",
-			"NickHiderPlayerInfoMixin",
-			"NickHiderPlayerNameMixin",
-			"NickHiderTabNameMixin",
 			"EditBoxAccessor",
 			"FontSetAccessor",
 			"GameRendererAccessor",
 			"MinecraftFpsAccessor",
-			"GuiHiddenPotionEffectsMixin",
 			"KeyMappingClickModifierMixin",
 			"KeyMappingCompareToMixin",
-			"KeyBindsListExtrasMixin",
-			"KeyboardInputToggleSneakMixin",
-			"MinecraftToggleSneakUseItemMixin",
 			"OptionsKeyMappingsAccessor",
-			"VanillaSneakOptionMixin",
-			"VanillaSneakHoldMixin",
-			"ToastOverlayMixin",
-			"PlayerToggleSneakSecondaryUseMixin"
+			"ToastOverlayMixin"
 		)
 		if (compareVersion(generatedMixinMinecraftVersion, "1.20.5") >= 0) {
 			mixins += listOf(
@@ -121,9 +109,6 @@ tasks.named<ProcessResources>("processResources") {
 			)
 		} else {
 			mixins += "LegacyFontAccessor"
-		}
-		if (compareVersion(generatedMixinMinecraftVersion, "1.21.9") >= 0) {
-			mixins += "ToggleKeyMappingMixin"
 		}
 
 		if (compareVersion(generatedMixinMinecraftVersion, "1.21.6") < 0) {

@@ -20,7 +20,6 @@ import com.wwaypoints.client.WorldContextResolver;
 import com.wwaypoints.client.WaypointWorldLocationMigration;
 import com.wwaypoints.client.RealmConnectionContext;
 import com.wwaypoints.client.KeyInputService;
-import com.wwaypoints.client.ToggleSneakService;
 import com.wwaypoints.client.ChatWaypointIntegration;
 import com.wwaypoints.client.WaypointTemplateService;
 import com.wwaypoints.client.SystemFolderService;
@@ -63,10 +62,6 @@ public class WaypointsClient
 	implements ClientModInitializer
 {
 	private static final Logger LOGGER = LoggerFactory.getLogger("wWaypoints");
-
-	public static void renderToggleSneakIndicator(net.minecraft.client.gui.GuiGraphics graphics) {
-		ToggleSneakService.renderIndicator(graphics, getConfig());
-	}
 
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static String currentWorldId = "default";
@@ -165,14 +160,6 @@ public class WaypointsClient
 		return keybindings.openWaypointSettings();
 	}
 
-	public static KeyMapping getToggleSneakKey() {
-		return keybindings.toggleSneak();
-	}
-
-	public static boolean isToggleSneakEnabled() {
-		return ToggleSneakService.isEnabled();
-	}
-
 	public static boolean isAllowedByServer() {
 		return ServerFeaturePolicy.allowsMod();
 	}
@@ -185,40 +172,12 @@ public class WaypointsClient
 		if (ServerFeaturePolicy.apply(payload)) com.wwaypoints.client.ServerPolicyEnforcement.apply(Minecraft.getInstance());
 	}
 
-	public static boolean shouldToggleSneakStaySneakedInContainers() {
-		return ToggleSneakService.staySneakedInContainersEnabled(getConfig());
-	}
-
-	public static boolean areBetterSneakInteractionsEnabled() {
-		return ToggleSneakService.betterInteractionsEnabled(getConfig());
-	}
-
-	public static boolean isToggleSneakInteractionSuppressed() {
-		return ToggleSneakService.interactionSuppressed();
-	}
-
-	public static boolean isToggleSneakVanillaSneakInteractionOverrideActive() {
-		return ToggleSneakService.vanillaSneakInteractionOverrideActive(Minecraft.getInstance(), getConfig());
-	}
-
-	public static void pushToggleSneakInteractionSuppression() {
-		ToggleSneakService.pushInteractionSuppression();
-	}
-
-	public static void popToggleSneakInteractionSuppression() {
-		ToggleSneakService.popInteractionSuppression();
-	}
-
 	public static KeyMapping getHideWaypointsKey() {
 		return keybindings.hideWaypoints();
 	}
 
 	public static KeyMapping getClearUnlockedKey() {
 		return keybindings.clearUnlocked();
-	}
-
-	public static KeyMapping getSignGuiPopupToggleKey() {
-		return keybindings.signGuiPopupToggle();
 	}
 
 	public static Component getKeybindDisplayLabel(KeyMapping mapping) {
@@ -241,7 +200,7 @@ public class WaypointsClient
 		if (cfg == null) {
 			return;
 		}
-		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, cfg, keybindings.toggleSneak());
+		config = cfg;
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		saveConfig();
@@ -271,6 +230,8 @@ public class WaypointsClient
 		com.wwaypoints.render.WaypointRenderCallbacks.register(waypointManager, () -> config);
 		registerKeybinds();
 		registerChatHandlers();
+		//? if fabric
+		com.wwaypoints.fabric.WTrappingEarlyLoader.start();
 	}
 
 	private static void loadStartupState() {
@@ -292,7 +253,9 @@ public class WaypointsClient
 		com.wwaypoints.client.screen.OneConfigSettingsEntry.tick();
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
-		com.wwaypoints.client.ExtraFeatures.tick(client, config, keybindings.toggleSneak(), keybindings.signGuiPopupToggle());
+		com.wwaypoints.client.addon.ExtrasMove.tick(client);
+		// Runs before the policy gate: add-ons apply the server policy to their own features.
+		com.wwaypoints.client.addon.AddonHooks.tick(client);
 		// Runs before the policy gate: most of the warmup happens on the title screen, where no
 		// server has had the chance to send a policy yet.
 		com.wwaypoints.client.GuiWarmup.tick(client);
@@ -821,7 +784,7 @@ public class WaypointsClient
 	}
 
 	public static void resetConfigToDefaults() {
-		config = com.wwaypoints.client.ExtraFeatures.prepareReplacement(config, ConfigStorage.createDefaultConfig(), keybindings.toggleSneak());
+		config = ConfigStorage.createDefaultConfig();
 		com.wwaypoints.client.NotificationPreferences.bind(config);
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
