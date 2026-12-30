@@ -3,6 +3,7 @@ package com.wwaypoints.client.screen
 import com.wwaypoints.client.compat.GuiCompat
 import com.wwaypoints.client.compat.InputCompat
 import com.wwaypoints.client.compat.LegacyDoubleClickTracker
+import com.wwaypoints.client.compat.PoseScissorScreen
 import com.wwaypoints.client.compat.WidgetVisibility
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.Screen
@@ -57,7 +58,7 @@ internal val AbstractWidget.shown: Boolean get() = WidgetVisibility.get(this)
  * and event-object input methods, so the windows themselves contain no version differences.
  */
 internal abstract class OneClientHostScreen(title: String, parent: Screen?) :
-    OneConfigComposeScreen(Component.literal(title), parent, RenderMode.OnDemand) {
+    OneConfigComposeScreen(Component.literal(title), parent, RenderMode.OnDemand), PoseScissorScreen {
 
     /** Draws game content over this window's Compose content; call after `super.render`. */
     protected fun drawOver(graphics: GameGraphics, draw: (GameGraphics) -> Unit) {

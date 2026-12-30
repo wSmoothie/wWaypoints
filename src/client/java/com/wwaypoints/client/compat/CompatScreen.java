@@ -13,7 +13,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Normalizes Minecraft's scalar and event-object screen input generations. */
-public abstract class CompatScreen extends Screen {
+public abstract class CompatScreen extends Screen implements PoseScissorScreen {
 	//? if <1.21.9
 	//private static final LegacyDoubleClickTracker LEGACY_DOUBLE_CLICKS = new LegacyDoubleClickTracker();
 

@@ -2,6 +2,7 @@
 /*package com.wwaypoints.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.wwaypoints.client.compat.PoseScissorScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import org.joml.Matrix4f;
@@ -22,6 +23,7 @@ public abstract class GuiGraphicsScissorRedirectMixin {
 		at = @At(value = "NEW", target = "Lnet/minecraft/client/gui/navigation/ScreenRectangle;")
 	)
 	private ScreenRectangle wwaypoints$transformScissorByPose(int x, int y, int width, int height) {
+		if (!PoseScissorScreen.active()) return new ScreenRectangle(x, y, width, height);
 		Matrix4f matrix = this.pose.last().pose();
 		Vector4f a = new Vector4f(x, y, 0.0F, 1.0F).mul(matrix);
 		Vector4f b = new Vector4f(x + width, y, 0.0F, 1.0F).mul(matrix);
