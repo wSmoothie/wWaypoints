@@ -2,7 +2,7 @@
 /*package com.wwaypoints.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.wwaypoints.client.compat.PoseScissorScreen;
+import com.wwaypoints.client.compat.PoseScissorScreens;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
-// Backports Minecraft 1.21.4's pose-aware scissor behavior to wWaypoints' own windows.
+// Backports Minecraft 1.21.4's pose-aware scissor behavior for the screens that expect it.
 @Mixin(GuiGraphics.class)
 public abstract class GuiGraphicsScissorMixin {
 	@Shadow @Final private PoseStack pose;
@@ -23,7 +23,7 @@ public abstract class GuiGraphicsScissorMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/navigation/ScreenRectangle;<init>(IIII)V")
 	)
 	private void wwaypoints$transformScissorByPose(Args args) {
-		if (!PoseScissorScreen.active()) return;
+		if (!PoseScissorScreens.active()) return;
 		int x = args.get(0);
 		int y = args.get(1);
 		int width = args.get(2);

@@ -92,25 +92,19 @@ final class GuiGraphicsScissorMixinCompatibilityTest {
 	}
 
 	@Test
-	void poseAwareScissorIsLimitedToWWaypointsWindows() throws Exception {
+	void scissorHooksCheckTheOpenScreenBeforeTouchingTheRectangle() throws Exception {
 		ClassNode hook = read("com/wwaypoints/client/mixin/GuiGraphicsScissorRedirectMixin");
 		if (hook == null) hook = read("com/wwaypoints/client/mixin/GuiGraphicsScissorMixin");
 		assumeTrue(hook != null, "Minecraft transforms clipping natively from 1.21.4");
-		String marker = "com/wwaypoints/client/compat/PoseScissorScreen";
 		var transform = hook.methods.stream()
 			.filter(method -> method.name.endsWith("transformScissorByPose")).findFirst().orElseThrow();
-		MethodInsnNode firstCall = null;
 		for (var instruction : transform.instructions) {
 			if (instruction instanceof MethodInsnNode call) {
-				firstCall = call;
-				break;
+				assertTrue(call.owner.endsWith("/PoseScissorScreens") && call.name.equals("active"));
+				return;
 			}
 		}
-		assertNotNull(firstCall);
-		assertTrue(firstCall.owner.equals(marker) && firstCall.name.equals("active"),
-			"Other mods' menus must keep Minecraft's own clipping");
-		assertTrue(read("com/wwaypoints/client/compat/CompatScreen").interfaces.contains(marker),
-			"wWaypoints screens rely on pose-aware clipping");
+		throw new AssertionError("Scissor hook never checks the open screen");
 	}
 
 	private static Object value(AnnotationNode annotation, String name) {

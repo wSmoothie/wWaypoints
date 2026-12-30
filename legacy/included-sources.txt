@@ -179,7 +179,6 @@ com/wwaypoints/client/compat/NativeFileDialogCompat.java
 com/wwaypoints/client/compat/NbtCompat.java
 com/wwaypoints/client/compat/NumericKeyInput.java
 com/wwaypoints/client/compat/PlayerFaceRenderer26.java
-com/wwaypoints/client/compat/PoseScissorScreen.java
 com/wwaypoints/client/compat/SdlInputCompat.java
 com/wwaypoints/client/compat/TextureCompat.java
 com/wwaypoints/client/dev/DeveloperCommandRegistrar.java

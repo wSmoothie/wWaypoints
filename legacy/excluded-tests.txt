@@ -6,3 +6,4 @@ com/wwaypoints/client/ChatSystemMessageCompatibilityTest.java
 com/wwaypoints/client/compat/LegacyGuiTooltipCompatibilityTest.java
 com/wwaypoints/client/ExtraFeaturesTest.java
 com/wwaypoints/client/ExtraKeybindVisibilityTest.java
+com/wwaypoints/client/compat/PoseScissorScreensTest.java

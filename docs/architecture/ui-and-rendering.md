@@ -230,8 +230,8 @@ clicks/scrolls before field commits or navigation, and cancel background drags o
 Tooltip queues suppress background tooltips during capture while retaining vanilla placement and appearance.
 
 `LegacyGuiTextureBlit` scopes blending/tint for older native blits; scissor compatibility
-accounts for pose transforms and loader module boundaries, only while a `PoseScissorScreen` is open:
-other mods scale their own clips before 1.21.4. Use existing wrappers.
+accounts for pose transforms and loader module boundaries, only for wWaypoints and
+mods with a `SettingsExtensions` page (`PoseScissorScreens`): others scale their own clips before 1.21.4.
 `SdlInputCompat`, `GLFW26`, `NumericKeyInput`, and `NativeFileDialogCompat` adapt 26.3
 SDL input/dialogs while retaining older native behavior and persisted key names.
 
