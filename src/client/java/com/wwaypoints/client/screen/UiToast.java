@@ -70,6 +70,11 @@ public record UiToast(String title, String text, Level level, Icon icon, long po
 		while (NOTICES.size() > MAX_NOTICES) NOTICES.remove(NOTICES.keySet().iterator().next());
 	}
 
+	/** Whether any notice is posted, expired ones included until the next {@link #visible}. */
+	public static synchronized boolean any() {
+		return !NOTICES.isEmpty();
+	}
+
 	/** Newest first; the renderer uses a snapshot so network callbacks cannot mutate it. */
 	public static synchronized List<UiToast> visible(long nowMs) {
 		prune(nowMs);

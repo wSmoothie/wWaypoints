@@ -70,7 +70,7 @@ public final class ChatWaypointIntegration {
 	}
 
 	public static Component withClickableCoords(Component message) {
-		if (!ServerFeaturePolicy.allowsMod()) return message;
+		if (!ServerFeaturePolicy.allowsChatCoordinates()) return message;
 		return ChatCoordinateService.withClickableCoordinates(message, ADD_COMMAND);
 	}
 }

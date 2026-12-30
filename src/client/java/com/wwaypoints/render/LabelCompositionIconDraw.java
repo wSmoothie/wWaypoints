@@ -96,7 +96,7 @@ final class LabelCompositionIconDraw {
 		if (waypoint != null && waypoint.getPosition() != null && minecraft != null && minecraft.level != null) {
 			try {
 				if (!minecraft.level.hasChunkAt(waypoint.getPosition())) return WaypointIcons.DEFAULT_BLOCK_ICON_ID;
-				Item item = minecraft.level.getBlockState(waypoint.getPosition()).getBlock().asItem();
+				Item item = com.wwaypoints.client.compat.BlockItemCompat.item(minecraft.level.getBlockState(waypoint.getPosition()));
 				if (item != null && item != Items.AIR) {
 					Identifier id = BuiltInRegistries.ITEM.getKey(item);
 					if (id != null) return id.toString();
@@ -117,7 +117,7 @@ final class LabelCompositionIconDraw {
 		for (ClumpData.Member member : data.getMembersByPos().values()) {
 			if (member == null || member.pos() == null) continue;
 			try {
-				Item item = minecraft.level.getBlockState(member.pos()).getBlock().asItem();
+				Item item = com.wwaypoints.client.compat.BlockItemCompat.item(minecraft.level.getBlockState(member.pos()));
 				if (item == null || item == Items.AIR) continue;
 				Identifier itemId = BuiltInRegistries.ITEM.getKey(item);
 				if (itemId != null) counts.merge(itemId.toString(), 1, Integer::sum);

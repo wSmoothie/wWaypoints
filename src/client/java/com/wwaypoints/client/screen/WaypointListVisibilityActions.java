@@ -1,6 +1,7 @@
 package com.wwaypoints.client.screen;
 
 import com.wwaypoints.WaypointsClient;
+import com.wwaypoints.client.ServerWaypointRuntime;
 import com.wwaypoints.client.Waypoint;
 import java.util.List;
 import java.util.Set;
@@ -40,19 +41,18 @@ final class WaypointListVisibilityActions {
 			return;
 		}
 		boolean changed = false;
+		boolean undoable = false;
 		for (Waypoint waypoint : selection) {
-			if (!WaypointListRules.isHideableInList(waypoint)) continue;
-			boolean curHidden = waypoint.isHidden();
-			if (curHidden != hidden) {
-				changed = true;
-				break;
-			}
+			if (!WaypointListRules.isHideableInList(waypoint) || waypoint.isHidden() == hidden) continue;
+			changed = true;
+			// Undo snapshots leave server waypoints out, so hiding only those has nothing to undo.
+			undoable |= !ServerWaypointRuntime.isServerId(waypoint.getId());
 		}
 		if (!changed) {
 			return;
 		}
 
-		pushUndoState.run();
+		if (undoable) pushUndoState.run();
 		changed = false;
 		boolean foldChanged = false;
 		for (Waypoint waypoint : selection) {

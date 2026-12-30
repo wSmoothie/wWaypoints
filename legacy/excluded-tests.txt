@@ -1,0 +1,8 @@
+# Shared tests left out of the 1.8.9 test run: they exercise newer-only features (sign/anvil text privacy, the
+# ChatListener system-message path, the vanilla tooltip positioner, toasts, Extras) or build Mojang widget/block types the
+# 1.8.9 shims don't model.
+com/wwaypoints/client/SignTextPrivacyTest.java
+com/wwaypoints/client/ChatSystemMessageCompatibilityTest.java
+com/wwaypoints/client/compat/LegacyGuiTooltipCompatibilityTest.java
+com/wwaypoints/client/ExtraFeaturesTest.java
+com/wwaypoints/client/ExtraKeybindVisibilityTest.java

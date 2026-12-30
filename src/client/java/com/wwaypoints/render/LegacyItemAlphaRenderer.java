@@ -1,4 +1,4 @@
-//? if <1.21.6 {
+//? if <1.21.6 && !ornithe {
 /*package com.wwaypoints.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -78,5 +78,25 @@ public final class LegacyItemAlphaRenderer {
         }
         //?}
     }
+}
+*///?} elif ornithe {
+/*package com.wwaypoints.render;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
+
+// 1.8.9: the same scratch-framebuffer composite, in the stand-in layer since it drives 1.8.9's own render targets
+public final class LegacyItemAlphaRenderer {
+	private LegacyItemAlphaRenderer() {
+	}
+
+	public static void close() {
+		com.wwaypoints.legacy.gui.ItemOpacity.close();
+	}
+
+	static void render(GuiGraphics graphics, Minecraft minecraft, ItemStack item, int x, int y, int alpha) {
+		com.wwaypoints.legacy.gui.ItemOpacity.render(graphics, item, x, y, alpha);
+	}
 }
 *///?}

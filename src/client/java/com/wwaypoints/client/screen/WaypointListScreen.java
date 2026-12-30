@@ -606,6 +606,9 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	Component lockedEditTooltip() {
+		if (com.wwaypoints.client.ServerWaypointRuntime.get().isManaged(selected)) {
+			return Component.literal(com.wwaypoints.client.ServerWaypointRuntime.MANAGED_MESSAGE);
+		}
 		if (!com.wwaypoints.client.sharing.PartyPersonalFolderService.canEditCurrentFolderMetadata(
 			WaypointsClient.waypointManager, selected)) {
 			return Component.literal(com.wwaypoints.client.sharing.PartyPersonalFolderService.READ_ONLY_MESSAGE);
@@ -696,7 +699,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 	}
 
 	void openSharing() {
-		List<Waypoint> shareSelection = WaypointMultiActionService.sharingSelection(
+		List<Waypoint> shareSelection = WaypointMultiActionService.sendSelection(
 			selected, multiSelectedIds, WaypointsClient.waypointManager, listEntries);
 		if (shareSelection.size() == 1 && WaypointSharedFolderEditor.openPeople(this, shareSelection.get(0))) return;
 		boolean managingSharedFolder = shareSelection.size() == 1

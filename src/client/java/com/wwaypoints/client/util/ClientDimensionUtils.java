@@ -45,6 +45,7 @@ public final class ClientDimensionUtils {
 
 	/** Every dimension the current world or server has announced, also those never visited. */
 	public static Set<String> worldDimensions() {
+		//? if !ornithe {
 		try {
 			Minecraft client = Minecraft.getInstance();
 			if (client == null || client.getConnection() == null) {
@@ -58,6 +59,8 @@ public final class ClientDimensionUtils {
 		} catch (Throwable ignored) {
 			return Set.of();
 		}
+		//?} else
+		/*return Set.of(); // 1.8.9 servers do not announce their dimensions*/
 	}
 
 	static String resolveId(Identifier identifier) {

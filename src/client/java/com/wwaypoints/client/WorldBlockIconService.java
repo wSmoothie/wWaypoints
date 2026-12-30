@@ -40,7 +40,7 @@ public final class WorldBlockIconService {
 				return id != null ? id.toString() : "minecraft:lava_bucket";
 			}
 		}
-		net.minecraft.world.item.Item item = state.getBlock().asItem();
+		net.minecraft.world.item.Item item = com.wwaypoints.client.compat.BlockItemCompat.item(state);
 		if (item == null || item == net.minecraft.world.item.Items.AIR) {
 			return null;
 		}
@@ -65,7 +65,7 @@ public final class WorldBlockIconService {
 				return id != null ? id.toString() : "minecraft:lava_bucket";
 			}
 		}
-		net.minecraft.world.item.Item item = state.getBlock().asItem();
+		net.minecraft.world.item.Item item = com.wwaypoints.client.compat.BlockItemCompat.item(state);
 		if (item == null || item == net.minecraft.world.item.Items.AIR) {
 			return null;
 		}

@@ -8,6 +8,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: 1.8.9-ornithe
+            java: '21'
           # Exercise native Quilt metadata with a multi-version range and access widener.
           - target: 1.20.5-quilt
             java: '21'

@@ -234,6 +234,7 @@ class SettingsSearchUtilTest {
 	@Test
 	void searchablePagesIncludeTabbedSettings() {
 		List<SettingsScreen.Page> pages = SettingsSearchCoordinator.searchablePages();
+		//? if !ornithe
 		assertTrue(pages.contains(SettingsScreen.Page.HOPLITE_EXTRAS));
 		assertTrue(pages.contains(SettingsScreen.Page.TEMPLATES));
 		assertFalse(pages.contains(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST));

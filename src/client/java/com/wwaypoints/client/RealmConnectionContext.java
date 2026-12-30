@@ -1,5 +1,6 @@
 package com.wwaypoints.client;
 
+//? if !ornithe
 import com.mojang.realmsclient.dto.RealmsServer;
 import net.minecraft.client.multiplayer.ServerData;
 
@@ -17,6 +18,7 @@ public final class RealmConnectionContext {
 
 	private RealmConnectionContext() { }
 
+	//? if !ornithe {
 	public static void rememberConnection(RealmsServer realm, ServerData server) {
 		if (realm != null && server != null) connection = new Connection(realm.id, server.name, server.ip);
 	}
@@ -27,6 +29,7 @@ public final class RealmConnectionContext {
 			if (realm != null && realm.name != null) KNOWN_REALMS.put(realm.id, realm.name);
 		}
 	}
+	//?}
 
 	public static void clear() {
 		connection = null;

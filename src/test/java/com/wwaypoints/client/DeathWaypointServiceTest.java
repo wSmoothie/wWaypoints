@@ -46,6 +46,24 @@ class DeathWaypointServiceTest {
 	}
 
 	@Test
+	void serverWaypointNamedLikeADeathIsNotCountedOrPruned() {
+		Waypoint local = waypoint("local");
+		local.setDeathWaypoint(true);
+		local.setName(DeathWaypointService.LATEST_NAME);
+		Waypoint server = waypoint(ServerWaypointRuntime.idFor("marker"));
+		server.setName(DeathWaypointService.LATEST_NAME);
+		WaypointManager manager = manager(local, server);
+
+		assertFalse(DeathWaypointService.isDeathWaypointLike(server));
+		assertFalse(DeathWaypointService.trimToLimit(manager, 1));
+		assertEquals(List.of("local", server.getId()), manager.getInternal().stream().map(Waypoint::getId).toList());
+
+		DeathWaypointService.renameExistingToOld(manager, null);
+		assertEquals(DeathWaypointService.LATEST_NAME, server.getName());
+		assertFalse(server.isDeathWaypoint());
+	}
+
+	@Test
 	void visibilityToggleOnlyRestoresAutoHiddenDeaths() {
 		Waypoint autoHidden = waypoint("autoHidden");
 		autoHidden.setDeathWaypoint(true);

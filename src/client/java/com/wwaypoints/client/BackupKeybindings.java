@@ -73,8 +73,12 @@ public final class BackupKeybindings {
                 || !entry.getValue().isJsonPrimitive() || !entry.getValue().getAsJsonPrimitive().isString())
                 throw new IOException("Invalid key-binding name or value.");
             String key = entry.getValue().getAsString();
-            if (key.length() > 160 || !key.matches("(?:key\\.(keyboard|mouse)\\.[A-Za-z0-9_.-]+|scancode\\.[0-9]+)(?::(?:SHIFT|CONTROL|ALT|NONE))?"))
+            if (key.length() > 160) throw new IOException("Invalid key-binding input.");
+            if (!validInput(key)) {
+                // a 1.8.9 backup's key code: this version can't read it, so that binding is left out, not the backup
+                if (key.matches("-?[0-9]{1,4}")) continue;
                 throw new IOException("Invalid key-binding input.");
+            }
             result.put(name, key);
         }
         return result;
@@ -101,8 +105,46 @@ public final class BackupKeybindings {
         return String.join(newline, lines) + newline;
     }
 
+    //? if ornithe {
+    /*// A backup from a newer version names keys (key.keyboard.m); 1.8.9's options.txt stores codes, so they are converted
+    static Map<String, String> toLegacyCodes(Map<String, String> bindings) {
+        Map<String, String> result = new LinkedHashMap<>();
+        bindings.forEach((name, key) -> {
+            if (key.matches("-?[0-9]{1,4}")) {
+                result.put(name, key);
+                return;
+            }
+            try {
+                String bare = key.replaceFirst(":(SHIFT|CONTROL|ALT|NONE)$", "");
+                result.put(name, String.valueOf(com.wwaypoints.legacy.input.KeyMapping.toBindingCode(
+                    com.wwaypoints.legacy.input.InputConstants.getKey(bare))));
+            } catch (RuntimeException unknown) {
+                // a key 1.8.9 doesn't have: that binding stays as it is
+            }
+        });
+        return result;
+    }
+    *///?}
+
+    private static boolean validInput(String key) {
+        if (key.matches("(?:key\\.(keyboard|mouse)\\.[A-Za-z0-9_.-]+|scancode\\.[0-9]+)(?::(?:SHIFT|CONTROL|ALT|NONE))?")) return true;
+        //? if ornithe {
+        /*// 1.8.9 saves a binding as its key code: a key's number, or a mouse button's number minus 100
+        return key.matches("-?[0-9]{1,4}");
+        *///?} else
+        return false;
+    }
+
     private static int inputSeparator(String line) {
-        return Math.max(line.lastIndexOf(":key."), line.lastIndexOf(":scancode."));
+        int separator = Math.max(line.lastIndexOf(":key."), line.lastIndexOf(":scancode."));
+        //? if ornithe {
+        /*if (separator < 0) {
+            // 1.8.9 lines look like key_key.sneak:42; the code never holds a colon, so the last one splits
+            int colon = line.lastIndexOf(':');
+            if (colon > 0 && line.substring(colon + 1).matches("-?[0-9]{1,4}")) separator = colon;
+        }
+        *///?}
+        return separator;
     }
 
     /** Wait for native registration, then let Minecraft parse its own binding representation. */
@@ -114,6 +156,8 @@ public final class BackupKeybindings {
                 if (!Files.exists(file)) return;
                 if (Files.size(file) > 1024 * 1024) throw new IOException("Key-binding snapshot exceeds limit.");
                 pending = validate(JsonParser.parseString(Files.readString(file)).getAsJsonObject());
+                //? if ornithe
+                /*pending = toLegacyCodes(pending);*/
             }
             if (pending == null || client == null || client.options == null) return;
             Set<String> owned = new HashSet<>(), registered = new HashSet<>();

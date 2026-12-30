@@ -1,3 +1,4 @@
+//? if !ornithe {
 package com.wwaypoints.client;
 
 //? if >=1.21.6 {
@@ -208,3 +209,33 @@ final class WaypointPostCompositeFillRenderer {
 	}
 	*///?}
 }
+//?} else {
+/*package com.wwaypoints.client;
+
+import net.minecraft.client.renderer.rendertype.RenderType;
+
+// 1.8.9: no shader pipeline to composite after, so fills are drawn with the world like everything else
+final class WaypointPostCompositeFillRenderer {
+	private static RenderType single;
+	private static RenderType doubled;
+
+	private WaypointPostCompositeFillRenderer() {
+	}
+
+	static boolean captureFrame() {
+		return false;
+	}
+
+	static void renderCapturedFrame() {
+	}
+
+	static RenderType renderType(boolean doubleSided) {
+		if (doubleSided) {
+			if (doubled == null) doubled = RenderType.filled("wwaypoints_post_composite_double", false);
+			return doubled;
+		}
+		if (single == null) single = RenderType.filled("wwaypoints_post_composite", false);
+		return single;
+	}
+}
+*///?}

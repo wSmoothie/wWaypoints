@@ -53,7 +53,8 @@ public final class SignTextPrivacy {
 		return false;
 	}
 
-	private static boolean ownsKey(String key) {
+	/** Whether a translation or key name is one of this mod's, which a server must not be able to read back. */
+	public static boolean ownsKey(String key) {
 		return key.startsWith("wwaypoints.") || key.startsWith("key.wwaypoints.")
 			|| key.startsWith("key.category.wwaypoints.")
 			|| key.equals("key.categories.wwaypoints") || key.startsWith("key.categories.wwaypoints.")

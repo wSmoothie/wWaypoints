@@ -115,6 +115,8 @@ Use explicit, filtered target tasks.
 
 Read [Build and verification](build-and-verification.md) for native
 loader/resource/mixin contracts, collection, test limitations and launches.
+`1.8.9-ornithe` runs the shared code through Mojang-shaped stand-ins in `src/legacy`;
+read [Minecraft 1.8.9](legacy-1.8.9.md) before changing them.
 Compilation, automated tests, startup, visual inspection and hands-on behavior are
 separate results. Documentation-only edits need documentation checks.
 

@@ -39,7 +39,7 @@ import com.wwaypoints.client.ModKeybindings;
 import com.wwaypoints.client.ServerTransferService;
 import com.wwaypoints.client.StartupStateService;
 import com.wwaypoints.client.ServerFeaturePolicy;
-import com.wwaypoints.render.WaypointOverlayLabelRenderer;
+import com.wwaypoints.client.ServerWaypointRuntime;
 import com.wwaypoints.protocol.WaypointsPolicyPayload;
 import com.wwaypoints.client.util.ClientDimensionUtils;
 import com.wwaypoints.client.util.KeyMappingUtils;
@@ -289,7 +289,7 @@ public class WaypointsClient
 	}
 
 	public static void tickClient(Minecraft client) {
-		WaypointOverlayLabelRenderer.onClientTick(client.level);
+		com.wwaypoints.render.WaypointOverlayLabelRenderer.onClientTick(client.level);
 		com.wwaypoints.client.screen.OneConfigSettingsEntry.tick();
 		if (com.wwaypoints.client.BackupKeybindings.needsRestore())
 			com.wwaypoints.client.BackupKeybindings.restorePending(client, keybindings.allMappings());
@@ -304,6 +304,7 @@ public class WaypointsClient
 		// player's account and their copy of the mod, not about whatever server
 		// they happen to be connected to, and it is only ever shown in the menu.
 		com.wwaypoints.client.screen.ClientMessagePrompt.tick(client);
+		ServerWaypointRuntime.get().observeConnection();
 		if (!ServerFeaturePolicy.allowsMod()) {
 			com.wwaypoints.client.ServerPolicyEnforcement.apply(client);
 			if (ServerFeaturePolicy.serverAllowsMod()) {
@@ -321,13 +322,10 @@ public class WaypointsClient
 		tickServerTransferDetection(client);
 		com.wwaypoints.client.LanWorldSession.tick(client);
 		WaypointSharingService.get().tick(client);
-		if (ServerFeaturePolicy.allowsMod()) {
-			hopliteWaypointRuntime.tickSupplyDrops(client);
-		}
+		if (ServerFeaturePolicy.allowsMod()) hopliteWaypointRuntime.tickSupplyDrops(client);
+		ServerWaypointRuntime.get().tick(client, waypointManager, menuDimensionOverrideActive);
 		tickDeathWaypoints(client);
-		if (ServerFeaturePolicy.allowsMod()) {
-			hopliteWaypointRuntime.tickAutoPick(client);
-		}
+		if (ServerFeaturePolicy.allowsMod()) hopliteWaypointRuntime.tickAutoPick(client);
 		maybeCreateDeathWaypointOnDeath(client);
 		handlePresetCreateWaypointKeys(client);
 		handleOpenWaypointMenuKey(client);
@@ -424,8 +422,8 @@ public class WaypointsClient
 	}
 
 	public static void handleWorldJoin(Minecraft client) {
-		ServerFeaturePolicy.reset();
 		WaypointStorage.finishPendingSaves();
+		ServerWaypointRuntime.get().onJoin(); ServerFeaturePolicy.onJoin();
 		com.wwaypoints.client.LanWorldSession.begin(client);
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
@@ -455,8 +453,14 @@ public class WaypointsClient
 	}
 
 	public static void handleWorldDisconnect() {
+		handleWorldDisconnect(true);
+	}
+
+	/** {@code leavingServer} false reloads this world's waypoints without leaving, so what the server sent stays. */
+	public static void handleWorldDisconnect(boolean leavingServer) {
 		saveWaypoints();
 		WaypointStorage.finishPendingSaves();
+		Object departing = leavingServer ? ServerWaypointRuntime.get().onDisconnect(waypointManager) : null;
 		WaypointSharingService.get().onWorldDisconnect();
 		serverTransferService.onWorldDisconnect();
 		resetWorldState();
@@ -464,7 +468,7 @@ public class WaypointsClient
 		WaypointStorage.clearActiveLocation();
 		RealmConnectionContext.clear();
 		com.wwaypoints.client.LanWorldSession.clear();
-		ServerFeaturePolicy.reset();
+		if (leavingServer) ServerFeaturePolicy.onDisconnect(departing); else ServerFeaturePolicy.onWorldReload();
 	}
 
 	private static void resetWorldState() {
@@ -560,7 +564,7 @@ public class WaypointsClient
 		}
 		sanitizeWaypointMenuNavigationForCurrentContext();
 		String dimId = canonicalizeDimensionId(activeDimensionId);
-		Set<String> transientIds = PartySyncService.get().transientWaypointIds();
+		Set<String> transientIds = ServerWaypointRuntime.withTransientIds(PartySyncService.get().transientWaypointIds(), waypointManager);
 		TransientWaypointFilter.Snapshot persistent = TransientWaypointFilter.filter(
 			waypointManager.getInternal(),
 			waypointManager.getClumpsByIdInternal(),
@@ -576,9 +580,9 @@ public class WaypointsClient
 			persistent.clumps(),
 			persistent.groups(),
 			persistent.folders(),
-			getFoldedGroupIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
-			getFoldedFolderIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id)).collect(java.util.stream.Collectors.toSet()),
-			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id())).toList(),
+			getFoldedGroupIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id) && !ServerWaypointRuntime.isServerId(id)).collect(java.util.stream.Collectors.toSet()),
+			getFoldedFolderIdsForCurrentContext().stream().filter(id -> !transientIds.contains(id) && !ServerWaypointRuntime.isServerId(id)).collect(java.util.stream.Collectors.toSet()),
+			getWaypointMenuNavigationForCurrentContext().stack().stream().filter(entry -> !transientIds.contains(entry.id()) && !ServerWaypointRuntime.isServerId(entry.id())).toList(),
 			WaypointSharingService.get()::onLocalWaypointsSaved
 		);
 		waypointSaveSequence++;
@@ -825,7 +829,7 @@ public class WaypointsClient
 		keybindHandler.resetHideCycle();
 		resetModKeyMappingsToDefaults();
 		syncDeathWaypointsHiddenStateAfterToggle(config.deathWaypoints);
-		WaypointOverlayLabelRenderer.clearSpriteCache();
+		com.wwaypoints.render.WaypointOverlayLabelRenderer.clearSpriteCache();
 		return ConfigStorage.trySave(config);
 	}
 

@@ -61,8 +61,8 @@ final class WaypointListDeleteActions {
 			return;
 		}
 		List<Waypoint> expanded = expandSelectionForDeletion(selection);
-		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
-			WaypointsClient.waypointManager, expanded, true);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canDelete(
+			WaypointsClient.waypointManager, expanded);
 		if (!permission.allowed()) {
 			screen.showStatusToast(permission.reason());
 			return;
@@ -164,8 +164,8 @@ final class WaypointListDeleteActions {
 		for (Waypoint waypoint : selection) {
 			if (waypoint == null || WaypointsClient.waypointManager.getById(waypoint.getId()) != waypoint) return;
 		}
-		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canMutate(
-			WaypointsClient.waypointManager, selection, true);
+		WaypointListMutationPolicy.Decision permission = WaypointListMutationPolicy.canDelete(
+			WaypointsClient.waypointManager, selection);
 		if (!permission.allowed()) {
 			screen.showStatusToast(permission.reason());
 			return;

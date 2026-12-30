@@ -23,8 +23,10 @@ final class SettingsNavigationModel {
 		entries.add(entry(SettingsScreen.Page.KEYBINDS, "Preferences", "Keybinds", 0));
 		entries.add(entry(SettingsScreen.Page.NOTIFICATIONS, "Preferences", null, 0));
 		entries.add(entry(SettingsScreen.Page.SHARING, "Preferences", "Sharing", 0));
+		//? if !ornithe {
 		entries.add(entry(SettingsScreen.Page.HOPLITE, "Preferences", "Hoplite", 0));
 		entries.add(entry(SettingsScreen.Page.HOPLITE_EXTRAS, "Preferences", "Extras", 0));
+		//?}
 		entries.add(entry(SettingsScreen.Page.WAYPOINTS_LABEL_STYLIST, "Waypoints", null, 0));
 		entries.add(entry(SettingsScreen.Page.TEMPLATES, "Waypoints", null, 0));
 

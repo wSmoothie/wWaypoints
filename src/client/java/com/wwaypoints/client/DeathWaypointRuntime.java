@@ -5,8 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public final class DeathWaypointRuntime {
 	/** Blocks to search outward for a free cell when the exact death block is already taken. */
@@ -37,12 +39,20 @@ public final class DeathWaypointRuntime {
 	private BlockPos pendingDeathFallbackPos;
 	private String pendingDeathFallbackDimensionId;
 	private boolean pendingDeathCreatedFromFallback;
+	/** Deaths created since joining: the only ones a server's own limit may remove. */
+	private final Set<String> visitDeathIds = new HashSet<>();
 
 	public DeathWaypointRuntime(Context context) {
 		this.context = context;
 	}
 
+	/** Leaving or joining a world. */
 	public void reset() {
+		visitDeathIds.clear();
+		resetObservation();
+	}
+
+	private void resetObservation() {
 		lastPlayerDead = false;
 		lastDeathScreenOpen = false;
 		lastAlivePos = null;
@@ -60,7 +70,8 @@ public final class DeathWaypointRuntime {
 			return;
 		}
 		ModConfig config = context.config();
-		if (config == null || !config.deathWaypoints) {
+		if (config == null || !config.deathWaypoints
+			&& (visitDeathIds.isEmpty() || !ServerFeaturePolicy.createsDeathWaypoints(config))) {
 			return;
 		}
 		WaypointManager manager = context.activeManager();
@@ -68,7 +79,7 @@ public final class DeathWaypointRuntime {
 			return;
 		}
 		boolean changed = false;
-		changed |= DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(config));
+		if (config.deathWaypoints) changed |= DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(config));
 		if (allowsArrivalDeletion(isDead(client.player), isDeathScreenOpen(client),
 			context.activeDimensionId(), context.resolveDimensionId(client))) {
 			changed |= removeReachedDeaths(manager, config, client.player.getX(), client.player.getY(), client.player.getZ());
@@ -96,12 +107,13 @@ public final class DeathWaypointRuntime {
 		return com.wwaypoints.client.compat.ClientScreenCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen;
 	}
 
-	private boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
+	boolean removeReachedDeaths(WaypointManager manager, ModConfig config, double px, double py, double pz) {
 		boolean changed = false;
 		List<Waypoint> internal = manager.getInternal();
 		for (int i = internal.size() - 1; i >= 0; i--) {
 			Waypoint waypoint = internal.get(i);
-			if (!DeathWaypointService.isDeathWaypointLike(waypoint)) {
+			if (!DeathWaypointService.isDeathWaypointLike(waypoint)
+				|| !config.deathWaypoints && !visitDeathIds.contains(waypoint.getId())) {
 				continue;
 			}
 			boolean deleteOnArrival = waypoint.hasDeleteOnArrivalOverride()
@@ -228,15 +240,15 @@ public final class DeathWaypointRuntime {
 
 	public void maybeCreateOnDeath(Minecraft client) {
 		if (client == null || client.level == null) {
-			reset();
+			resetObservation();
 			return;
 		}
 		ModConfig config = context.config();
-		boolean enabled = config != null && config.deathWaypoints;
+		boolean enabled = ServerFeaturePolicy.createsDeathWaypoints(config);
 
 		net.minecraft.client.player.LocalPlayer player = client.player;
 		if (player == null) {
-			reset();
+			resetObservation();
 			return;
 		}
 		boolean deadNow = isDead(player);
@@ -361,7 +373,7 @@ public final class DeathWaypointRuntime {
 		saveLoadedDimension(currentWorldId, dimId, manager, loaded);
 	}
 
-	private boolean createAt(BlockPos pos, String dimensionIdRaw) {
+	boolean createAt(BlockPos pos, String dimensionIdRaw) {
 		String currentWorldId = context.currentWorldId();
 		if (pos == null || currentWorldId == null) {
 			return false;
@@ -377,7 +389,7 @@ public final class DeathWaypointRuntime {
 
 			DeathWaypointService.renameExistingToOld(manager, context.config());
 			DeathWaypointService.applyStyle(target, DeathWaypointService.displayName(context.config(), "Latest", 1), context.config());
-			DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
+			trimAfterCreate(manager);
 			context.syncDeathsFolder(manager, true);
 			context.saveWaypoints();
 			return true;
@@ -393,10 +405,18 @@ public final class DeathWaypointRuntime {
 
 		DeathWaypointService.renameExistingToOld(manager, context.config());
 		DeathWaypointService.applyStyle(target, DeathWaypointService.displayName(context.config(), "Latest", 1), context.config());
-		DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
+		trimAfterCreate(manager);
 		context.syncDeathsFolder(manager, true);
 		saveLoadedDimension(currentWorldId, dimId, manager, loaded);
 		return true;
+	}
+
+	private void trimAfterCreate(WaypointManager manager) {
+		if (context.config().deathWaypoints) {
+			DeathWaypointService.trimToLimit(manager, DeathWaypointService.limit(context.config()));
+		}
+		DeathWaypointService.trimToLimit(manager, ServerFeaturePolicy.deathWaypointLimitOnCreate(context.config()),
+			waypoint -> DeathWaypointService.isDeathWaypointLike(waypoint) && visitDeathIds.contains(waypoint.getId()));
 	}
 
 	private Waypoint resolveDeathTarget(WaypointManager manager, BlockPos pos) {
@@ -415,7 +435,7 @@ public final class DeathWaypointRuntime {
 	}
 
 	private Waypoint createDeathWaypointAt(WaypointManager manager, BlockPos pos) {
-		return manager.createWaypoint(
+		Waypoint created = manager.createWaypoint(
 			pos,
 			DeathWaypointService.displayName(context.config(), "Latest", 1),
 			DeathWaypointService.COLOR,
@@ -423,6 +443,8 @@ public final class DeathWaypointRuntime {
 			false,
 			Waypoint.Type.NORMAL
 		);
+		visitDeathIds.add(created.getId());
+		return created;
 	}
 
 	/**

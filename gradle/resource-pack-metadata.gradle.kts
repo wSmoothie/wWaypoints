@@ -3,6 +3,7 @@ import org.gradle.language.jvm.tasks.ProcessResources
 data class PackFormats(val resources: Int, val data: Int)
 
 val resourcePackFormats = mapOf(
+	"1.8.9" to PackFormats(1, 1),
 	"1.20" to PackFormats(15, 15),
 	"1.20.1" to PackFormats(15, 15),
 	"1.20.2" to PackFormats(18, 18),

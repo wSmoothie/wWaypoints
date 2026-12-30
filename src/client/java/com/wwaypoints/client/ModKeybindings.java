@@ -56,12 +56,14 @@ public final class ModKeybindings {
 			GLFW.GLFW_KEY_K,
 			KEY_CATEGORY
 		));
+		//? if !ornithe {
 		toggleSneak = registerLoader(new KeyMapping(
 			"key.wwaypoints.toggle_sneak",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
+		//?}
 		hideWaypoints = registerLoader(new KeyMapping(
 			"key.wwaypoints.hide_waypoints",
 			InputConstants.Type.KEYSYM,
@@ -74,12 +76,14 @@ public final class ModKeybindings {
 			GLFW.GLFW_KEY_MINUS,
 			KEY_CATEGORY
 		));
+		//? if !ornithe {
 		signGuiPopupToggle = registerLoader(new KeyMapping(
 			"key.wwaypoints.sign_gui_popup_toggle",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_UNKNOWN,
 			KEY_CATEGORY_EXTRAS
 		));
+		//?}
 		syncPresetCreateKeybindings();
 		initialRegistrationComplete = true;
 	}

@@ -1,0 +1,34 @@
+package com.wwaypoints.legacy.input;
+
+//? if ornithe {
+/*import com.wwaypoints.legacy.glfw.GLFW;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+// 1.8.9 key names must match Mojang's spelling, so key bindings saved here read the same on newer versions.
+class InputConstantsNamesTest {
+	@Test
+	void keypadAndWindowsKeysUseMojangSpelling() {
+		assertEquals("key.keyboard.keypad.1", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_KP_1).getName());
+		assertEquals("key.keyboard.keypad.enter", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_KP_ENTER).getName());
+		assertEquals("key.keyboard.left.win", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_LEFT_SUPER).getName());
+		assertEquals("key.keyboard.right.win", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_SUPER).getName());
+	}
+
+	@Test
+	void otherKeysKeepTheirNames() {
+		assertEquals("key.keyboard.left.shift", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_LEFT_SHIFT).getName());
+		assertEquals("key.keyboard.page.up", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_PAGE_UP).getName());
+		assertEquals("key.keyboard.m", InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_M).getName());
+	}
+
+	@Test
+	void bothSpellingsReadBack() {
+		assertEquals(GLFW.GLFW_KEY_KP_1, InputConstants.getKey("key.keyboard.keypad.1").getValue());
+		assertEquals(GLFW.GLFW_KEY_KP_1, InputConstants.getKey("key.keyboard.kp.1").getValue());
+		assertEquals(GLFW.GLFW_KEY_LEFT_SUPER, InputConstants.getKey("key.keyboard.left.win").getValue());
+		assertEquals(GLFW.GLFW_KEY_LEFT_SUPER, InputConstants.getKey("key.keyboard.left.super").getValue());
+	}
+}
+*///?}

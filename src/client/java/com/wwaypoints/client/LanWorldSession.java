@@ -93,7 +93,7 @@ public final class LanWorldSession {
 		if (sourceName == null) LanWorldProfileStore.createSeparate(expected.identity());
 		else LanWorldProfileStore.useExisting(expected.identity(), sourceName);
 		// Use the normal lifecycle to discard projected/menu caches and retire old sharing callbacks.
-		WaypointsClient.handleWorldDisconnect();
+		WaypointsClient.handleWorldDisconnect(false);
 		WaypointsClient.handleWorldJoin(client);
 	}
 }

@@ -63,7 +63,10 @@ class ChatCoordinateServiceTest {
 		var existingClick = ChatCompat.runCommand("/existing");
 		var existingHover = ChatCompat.showText(Component.literal("Existing tooltip"));
 		Style existingStyle = Style.EMPTY.withColor(ChatFormatting.GREEN)
-			.withClickEvent(existingClick).withHoverEvent(existingHover).withInsertion("existing");
+			.withClickEvent(existingClick).withHoverEvent(existingHover);
+		// 1.8.9's style stand-in has no insertion text
+		//? if !ornithe
+		existingStyle = existingStyle.withInsertion("existing");
 		Component message = Component.empty()
 			.append(Component.literal("  \u00a76\u00a7lMeet at -10 \u00a7b64 "))
 			.append(Component.literal("30").withStyle(existingStyle))

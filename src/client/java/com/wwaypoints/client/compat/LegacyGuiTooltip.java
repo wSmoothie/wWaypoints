@@ -1,4 +1,4 @@
-//? if <1.21.6 {
+//? if <1.21.6 && !ornithe {
 /*package com.wwaypoints.client.compat;
 
 import java.util.List;
@@ -23,6 +23,21 @@ final class LegacyGuiTooltip {
 		return (width, height, ignoredX, ignoredY, tooltipWidth, tooltipHeight) ->
 				DefaultTooltipPositioner.INSTANCE.positionTooltip(width, height, screenMouseX, screenMouseY,
 					tooltipWidth, tooltipHeight);
+	}
+}
+*///?} elif ornithe {
+/*package com.wwaypoints.client.compat;
+
+import java.util.List;
+import net.minecraft.network.chat.Component;
+
+// 1.8.9: the tooltip is drawn by the screen host at the end of the frame
+final class LegacyGuiTooltip {
+	private LegacyGuiTooltip() {}
+
+	static void queue(List<Component> lines, int screenMouseX, int screenMouseY) {
+		com.wwaypoints.legacy.gui.screens.LegacyScreenHost.queueTooltip(
+			lines.stream().map(Component::getVisualOrderText).toList(), screenMouseX, screenMouseY);
 	}
 }
 *///?}

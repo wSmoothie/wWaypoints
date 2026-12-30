@@ -1,5 +1,6 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.client.ServerWaypointRuntime;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.sharing.PartyPersonalFolderService;
@@ -25,10 +26,19 @@ final class WaypointListMutationPolicy {
 	static Decision canMutateVisibility(WaypointManager manager, List<Waypoint> selection) {
 		if (selection == null || selection.isEmpty()) return new Decision(false, "Nothing selected.");
 		return firstDenied(selection,
-			waypoint -> waypoint != null && waypoint.getType() == Waypoint.Type.FOLDER
-				? null : sourceReason(manager, waypoint, true),
+			waypoint -> waypoint != null && (waypoint.getType() == Waypoint.Type.FOLDER
+				|| ServerWaypointRuntime.get().isManaged(waypoint)) ? null : sourceReason(manager, waypoint, true),
 			null,
 			ignored -> null);
+	}
+
+	/** Like {@link #canMutate}, except server waypoints may be deleted unless the server prevents it. */
+	static Decision canDelete(WaypointManager manager, List<Waypoint> selection) {
+		if (selection == null || selection.isEmpty()) return new Decision(false, "Nothing selected.");
+		ServerWaypointRuntime server = ServerWaypointRuntime.get();
+		return firstDenied(selection,
+			waypoint -> server.isManaged(waypoint) ? server.deletionDeniedReason(waypoint) : sourceReason(manager, waypoint, true),
+			null, ignored -> null);
 	}
 
 	static Decision canCreateIn(Waypoint destination) {
@@ -101,6 +111,7 @@ final class WaypointListMutationPolicy {
 
 	private static String destinationReason(Waypoint waypoint) {
 		if (waypoint == null) return null;
+		if (ServerWaypointRuntime.get().isManaged(waypoint)) return ServerWaypointRuntime.MANAGED_MESSAGE;
 		WaypointSharingService sharing = WaypointSharingService.get();
 		var shared = sharing.containingSharedFolderFor(waypoint);
 		if (shared != null && !sharing.canEditFolder(shared)) return READ_ONLY_FOLDER_MESSAGE;

@@ -1,3 +1,4 @@
+//? if !ornithe {
 package com.wwaypoints.render;
 
 import com.mojang.blaze3d.font.GlyphProvider;
@@ -229,3 +230,54 @@ final class TextInkMetrics {
 		private static final BitmapInkBounds INVISIBLE = new BitmapInkBounds(0, 0, 0, 0, false);
 	}
 }
+//?} else {
+/*package com.wwaypoints.render;
+
+import net.minecraft.client.gui.Font;
+
+// 1.8.9: the bitmap font draws every glyph in an 8-pixel cell from the top of the line, so ink bounds follow from the
+// advance width; there are no glyph providers to scan.
+final class TextInkMetrics {
+	private static final int GLYPH_CELL = 8;
+
+	private TextInkMetrics() {
+	}
+
+	static TextInkBounds measureTextInkBounds(Font font, String text, boolean includeShadow) {
+		if (font == null || text == null || text.isEmpty()) {
+			return new TextInkBounds(0, 0, 1, 1);
+		}
+		return fallbackTextInkBounds(Math.max(1, font.width(text) - 1), GLYPH_CELL, includeShadow);
+	}
+
+	static TextInkBounds fallbackTextInkBounds(int advance, int lineHeight, boolean includeShadow) {
+		int width = Math.max(1, advance);
+		int height = Math.max(1, lineHeight);
+		int shadowExtra = includeShadow ? 1 : 0;
+		return new TextInkBounds(0, 0, width + shadowExtra, height + shadowExtra);
+	}
+
+	static float normalizeToHeight(float targetHeight, int lineHeight) {
+		return Math.max(0.001F, targetHeight) / Math.max(1, lineHeight);
+	}
+
+	static int referenceLineHeight(Font font) {
+		return font == null ? 9 : Math.max(1, font.lineHeight);
+	}
+
+	static TextInkBounds scanBitmapInkBounds(int width, int height, java.util.function.IntBinaryOperator alpha) {
+		int left = width, top = height, right = 0, bottom = 0;
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				if (alpha.applyAsInt(x, y) > 0) {
+					left = Math.min(left, x);
+					top = Math.min(top, y);
+					right = Math.max(right, x + 1);
+					bottom = Math.max(bottom, y + 1);
+				}
+			}
+		}
+		return right > left && bottom > top ? new TextInkBounds(left, top, right, bottom) : null;
+	}
+}
+*///?}

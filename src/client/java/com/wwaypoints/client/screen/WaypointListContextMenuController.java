@@ -48,7 +48,9 @@ final class WaypointListContextMenuController {
 				WaypointsClient.waypointManager, selection, true);
 			boolean canMutate = mutationPermission.allowed();
 			boolean anyHideable = selection.stream().anyMatch(WaypointListRules::isHideableInList);
-			if (canMutate && anyHideable) {
+			boolean canHide = canMutate || WaypointListMutationPolicy.canMutateVisibility(
+				WaypointsClient.waypointManager, selection).allowed();
+			if (canHide && anyHideable) {
 				boolean allHidden = selection.stream().filter(WaypointListRules::isHideableInList).allMatch(WaypointListRules::isHiddenInList);
 				screen.contextMenuActions.add(new ContextAction(allHidden ? "Unhide" : "Hide", false, () -> screen.setHidden(selection, !allHidden)));
 			}
@@ -58,7 +60,8 @@ final class WaypointListContextMenuController {
 				screen.contextMenuActions.add(new ContextAction(allLocked ? "Unlock" : "Lock", false, () -> screen.toggleLockSelection(lockable)));
 			}
 
-			if (selection.size() == 1 || selection.stream().noneMatch(SharedFolderVisuals::isSharedFolder)) {
+			if (selection.stream().anyMatch(w -> !com.wwaypoints.client.ServerWaypointRuntime.isServerId(w.getId()))
+				&& (selection.size() == 1 || selection.stream().noneMatch(SharedFolderVisuals::isSharedFolder))) {
 				screen.contextMenuActions.add(new ContextAction("Send", false, screen::openSharing));
 			}
 
@@ -103,7 +106,8 @@ final class WaypointListContextMenuController {
 					deleteLabel = shared.owned() ? WaypointPartyFolderActions.sharedActionLabel(shared) : "Leave Shared Folder";
 				}
 			}
-			if (canMutate || lifecycleAction) {
+			boolean canDelete = canMutate || WaypointListMutationPolicy.canDelete(WaypointsClient.waypointManager, selection).allowed();
+			if (canDelete || lifecycleAction) {
 				screen.contextMenuActions.add(new ContextAction(deleteLabel, true, () -> screen.deleteSelection(selection)));
 			}
 		}

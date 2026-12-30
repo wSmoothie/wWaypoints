@@ -116,6 +116,17 @@ class WaypointMultiActionServiceTest {
 		assertTrue(WaypointMultiActionService.sharingSelection(null, java.util.Set.of(), manager, List.of()).isEmpty());
 	}
 
+	@Test
+	void sendLeavesOutTheServersOwnWaypoints() {
+		Waypoint own = waypoint("own", 0, 0, 0);
+		Waypoint server = waypoint("wwaypoints-server-shop", 1, 0, 0);
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(own, server), Map.of(), Map.of(), Map.of());
+		assertEquals(List.of(own), WaypointMultiActionService.sendSelection(null,
+			new HashSet<>(List.of("own", "wwaypoints-server-shop")), manager, List.of()));
+		assertTrue(WaypointMultiActionService.sendSelection(server, java.util.Set.of(), manager, List.of()).isEmpty());
+	}
+
 	private static ListEntry entry(Waypoint waypoint) {
 		return new ListEntry(waypoint, null, null, 0, false, false);
 	}

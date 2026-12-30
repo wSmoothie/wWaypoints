@@ -1,3 +1,4 @@
+//? if !ornithe {
 package com.wwaypoints.client.mixin;
 
 import net.minecraft.client.renderer.GameRenderer;
@@ -24,3 +25,13 @@ public interface GameRendererAccessor {
 	float wwaypoints$invokeGetFov(Camera camera, float tickDelta, boolean changingFov);
 	//?}
 }
+//?} else {
+/*package com.wwaypoints.client.mixin;
+
+import net.minecraft.client.Camera;
+
+// 1.8.9: not a mixin; the Minecraft facade's game renderer implements it from 1.8.9's FOV
+public interface GameRendererAccessor {
+	double wwaypoints$invokeGetFov(Camera camera, float tickDelta, boolean changingFov);
+}
+*///?}

@@ -22,6 +22,8 @@ class StandingWaypointSupportTest {
 		assertTrue(StandingWaypointSupport.touchesFeet(feet(1), 1, BlockPos.ZERO, support, false));
 	}
 
+	// boots the game's block registry, which the 1.8.9 build cannot do in a unit test
+	//? if !ornithe {
 	@Test
 	//? if forge && (=1.20.1 || =1.21 || =1.21.1 || (>=1.21.3 && <=1.21.8))
 	//@org.junit.jupiter.api.Disabled("These Forge userdev targets have no transforming JUnit launch; covered by the initialized-client native harness")
@@ -41,6 +43,7 @@ class StandingWaypointSupportTest {
 				StandingWaypointSupport.touchesFeet(feet(height), height, pos, box, covering)));
 		}
 	}
+	//?}
 
 	private static AABB feet(double y) {
 		return new AABB(0.2, y, 0.2, 0.8, y + 1.8, 0.8);

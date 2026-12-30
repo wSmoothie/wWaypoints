@@ -8,6 +8,7 @@ pluginManagement {
         maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
         maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
         maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
+        maven("https://maven.ornithemc.net/releases") { name = "OrnitheMC" }
     }
 }
 
@@ -18,6 +19,8 @@ plugins {
     id("dev.architectury.loom-no-remap") version "1.17.495" apply false
     id("net.minecraftforge.gradle") version "7.0.40" apply false
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+    // Ornithe's mappings plugin for the 1.8.9 node; it layers Feather onto Fabric Loom
+    id("ploceus") version "1.17.4" apply false
     // Applied only to the OneConfig targets by gradle/oneclient-compose.gradle.kts.
     id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
@@ -84,6 +87,11 @@ stonecutter {
             if (include(project)) {
                 version(project, minecraft).buildscript(buildscript)
             }
+        }
+
+        // Minecraft 1.8.9 on Ornithe (Fabric Loader + OSL, Feather mappings), for OneClient
+        if (include("1.8.9-ornithe")) {
+            version("1.8.9-ornithe", "1.8.9").buildscript("build.ornithe.gradle.kts")
         }
 
         fabric("1.20")

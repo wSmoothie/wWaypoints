@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.wwaypoints.legacy.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientChatMixin",
+    "ClientPayloadMixin",
+    "ConnectScreenMixin",
+    "GameRendererWorldMixin",
+    "InGameHudMixin",
+    "KeyBindingModifierMixin",
+    "KeyBindingOrderMixin",
+    "KeyBindingStateAccessor",
+    "LegacyGameRendererInvoker",
+    "LocalPlayerChatMixin",
+    "MinecraftSyncMixin",
+    "MinecraftUseMixin",
+    "PlayerHealthMixin",
+    "SignEditScreenPrivacyMixin",
+    "ToastOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

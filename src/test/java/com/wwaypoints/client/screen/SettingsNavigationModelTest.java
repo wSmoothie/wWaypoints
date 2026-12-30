@@ -22,7 +22,9 @@ class SettingsNavigationModelTest {
         for (var page : List.of(SettingsScreen.Page.GENERAL,
             SettingsScreen.Page.NOTIFICATIONS,
             SettingsScreen.Page.SHARING,
-            SettingsScreen.Page.TEMPLATES, SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS)) {
+            //? if !ornithe
+            SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS,
+            SettingsScreen.Page.TEMPLATES)) {
             assertTrue(entries.stream().anyMatch(e -> e.page == page && !e.group.isBlank()), page.name());
             assertTrue(SettingsSearchCoordinator.searchablePages().contains(page), page.name());
         }
@@ -33,8 +35,10 @@ class SettingsNavigationModelTest {
         var preferences = SettingsNavigationModel.sidebarEntries().stream()
             .filter(e -> "Preferences".equals(e.group)).map(e -> e.page).toList();
         assertEquals(List.of(SettingsScreen.Page.GENERAL, SettingsScreen.Page.KEYBINDS,
-            SettingsScreen.Page.NOTIFICATIONS, SettingsScreen.Page.SHARING,
-            SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS), preferences);
+            SettingsScreen.Page.NOTIFICATIONS, SettingsScreen.Page.SHARING
+            //? if !ornithe
+            , SettingsScreen.Page.HOPLITE, SettingsScreen.Page.HOPLITE_EXTRAS
+            ), preferences);
         for (var page : preferences) {
             assertTrue(SettingsSearchScope.GENERAL.includes(new SettingsSearchEntry(page, "", "", "", 0)), page.name());
         }

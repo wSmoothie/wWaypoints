@@ -8,6 +8,8 @@ stonecutter parameters {
     val (minecraft, loader) = current.project.split('-', limit = 2)
 	val codeLoader = when {
 		loader == "quilt" -> "fabric"
+		// Ornithe is Fabric Loader; Fabric API pieces it lacks come from src/legacy
+		loader == "ornithe" -> "fabric"
 		loader == "neoforge" && minecraft == "1.20.1" -> "forge"
 		else -> loader
 	}
@@ -18,21 +20,129 @@ stonecutter parameters {
 
     constants {
 		match(codeLoader, "fabric", "neoforge", "forge")
-		match(loader, "quilt")
+		match(loader, "quilt", "ornithe")
     }
 
     swaps["mod_version"] = "\"${properties.get<String>("mod.version")}\";"
     swaps["minecraft_version"] = "\"${node.metadata.version}\";"
 
     replacements {
+        // 1.8.9: the shared code keeps Mojang's names, and these point it at the stand-ins in src/legacy
+        string(current.project == "1.8.9-ornithe") {
+            replace("net.minecraft.core.BlockPos", "com.wwaypoints.legacy.core.BlockPos")
+            replace("net.minecraft.core.Direction", "com.wwaypoints.legacy.core.Direction")
+            replace("net.minecraft.util.Mth", "com.wwaypoints.legacy.util.Mth")
+            replace("net.minecraft.network.chat.", "com.wwaypoints.legacy.network.chat.")
+            replace("net.minecraft.ChatFormatting", "com.wwaypoints.legacy.ChatFormatting")
+            replace("net.minecraft.util.FormattedCharSequence", "com.wwaypoints.legacy.util.FormattedCharSequence")
+            replace("net.minecraft.util.FormattedCharSink", "com.wwaypoints.legacy.util.FormattedCharSink")
+            replace("net.minecraft.util.StringDecomposer", "com.wwaypoints.legacy.util.StringDecomposer")
+            replace("net.minecraft.client.gui.navigation.", "com.wwaypoints.legacy.gui.navigation.")
+            // the 26.4 rules for these are longer, so they are mirrored here rather than shadowing the ones above
+            replace("net.minecraft.util.Mth.clamp(", "com.wwaypoints.legacy.util.Mth.clamp(")
+            replace("net.minecraft.commands.SharedSuggestionProvider", "com.wwaypoints.legacy.commands.SharedSuggestionProvider")
+            // package only: a rule spelling out "Identifier" would hide the pre-1.21.11 Identifier -> ResourceLocation
+            // rename on the other nodes, because Stonecutter matches the longest rule even where it is switched off
+            replace("net.minecraft.resources.", "com.wwaypoints.legacy.resources.")
+            replace("net.minecraft.client.gui.narration.", "com.wwaypoints.legacy.gui.narration.")
+            replace("net.fabricmc.api.EnvType", "com.wwaypoints.legacy.fabric.EnvType")
+            replace("net.fabricmc.api.Environment", "com.wwaypoints.legacy.fabric.Environment")
+            replace("org.lwjgl.glfw.GLFW", "com.wwaypoints.legacy.glfw.GLFW")
+            // the Forge 26.x GuiGraphics rules are longer, so they are mirrored here rather than shadowing this one
+            replace("net.minecraft.client.gui.GuiGraphics", "com.wwaypoints.legacy.gui.GuiGraphics")
+            replace("import net.minecraft.client.gui.GuiGraphics;", "import com.wwaypoints.legacy.gui.GuiGraphics;")
+            replace("net.minecraft.client.gui.GuiGraphics graphics", "com.wwaypoints.legacy.gui.GuiGraphics graphics")
+            replace("net.minecraft.client.gui.GuiGraphics guiGraphics", "com.wwaypoints.legacy.gui.GuiGraphics guiGraphics")
+            replace("net.minecraft.client.gui.Font", "com.wwaypoints.legacy.gui.Font")
+            replace("com.mojang.blaze3d.vertex.PoseStack", "com.wwaypoints.legacy.vertex.PoseStack")
+            replace("net.minecraft.world.item.ItemStack", "com.wwaypoints.legacy.world.item.ItemStack")
+            replace("com.mojang.blaze3d.platform.InputConstants", "com.wwaypoints.legacy.input.InputConstants")
+            replace("net.minecraft.client.KeyMapping", "com.wwaypoints.legacy.input.KeyMapping")
+            replace("net.minecraft.client.Minecraft", "com.wwaypoints.legacy.client.Minecraft")
+            replace("net.minecraft.client.gui.screens.", "com.wwaypoints.legacy.gui.screens.")
+            replace("net.minecraft.client.gui.components.AbstractWidget", "com.wwaypoints.legacy.gui.components.AbstractWidget")
+            replace("net.minecraft.client.gui.components.Renderable", "com.wwaypoints.legacy.gui.components.Renderable")
+            replace("net.minecraft.client.gui.components.Tooltip", "com.wwaypoints.legacy.gui.components.Tooltip")
+            replace("net.minecraft.client.gui.components.events.GuiEventListener", "com.wwaypoints.legacy.gui.components.events.GuiEventListener")
+            replace("net.minecraft.world.phys.Vec3", "com.wwaypoints.legacy.world.phys.Vec3")
+            replace("net.minecraft.client.player.LocalPlayer", "com.wwaypoints.legacy.client.LocalPlayer")
+            replace("net.minecraft.client.multiplayer.ClientLevel", "com.wwaypoints.legacy.client.ClientLevel")
+            replace("net.minecraft.client.multiplayer.ClientPacketListener", "com.wwaypoints.legacy.client.ClientPacketListener")
+            replace("net.minecraft.client.multiplayer.ServerData", "com.wwaypoints.legacy.client.ServerData")
+            replace("net.minecraft.client.User", "com.wwaypoints.legacy.client.User")
+            replace("net.minecraft.client.Options", "com.wwaypoints.legacy.client.Options")
+            replace("net.minecraft.client.gui.components.EditBox", "com.wwaypoints.legacy.gui.components.EditBox")
+            replace("net.minecraft.client.gui.components.AbstractSliderButton", "com.wwaypoints.legacy.gui.components.AbstractSliderButton")
+            replace("net.minecraft.client.gui.components.Button", "com.wwaypoints.legacy.gui.components.Button")
+            replace("net.minecraft.Util", "com.wwaypoints.legacy.Util")
+            replace("net.minecraft.world.phys.AABB", "com.wwaypoints.legacy.world.phys.AABB")
+            replace("net.minecraft.world.phys.shapes.VoxelShape", "com.wwaypoints.legacy.world.phys.shapes.VoxelShape")
+            replace("net.minecraft.world.phys.shapes.Shapes", "com.wwaypoints.legacy.world.phys.shapes.Shapes")
+            replace("net.minecraft.world.phys.shapes.BooleanOp", "com.wwaypoints.legacy.world.phys.shapes.BooleanOp")
+            replace("net.minecraft.util.RandomSource", "com.wwaypoints.legacy.util.RandomSource")
+            replace("net.minecraft.world.entity.player.Player", "com.wwaypoints.legacy.client.Player")
+            replace("net.minecraft.world.phys.HitResult", "com.wwaypoints.legacy.world.phys.HitResult")
+            replace("net.minecraft.world.phys.BlockHitResult", "com.wwaypoints.legacy.world.phys.BlockHitResult")
+            replace("net.minecraft.world.item.Items", "com.wwaypoints.legacy.world.item.Items")
+            replace("net.minecraft.world.item.Item", "com.wwaypoints.legacy.world.item.Item")
+            replace("net.minecraft.world.item.BlockItem", "com.wwaypoints.legacy.world.item.BlockItem")
+            replace("net.minecraft.core.registries.BuiltInRegistries", "com.wwaypoints.legacy.world.item.BuiltInRegistries")
+            replace("net.minecraft.world.level.", "com.wwaypoints.legacy.world.level.")
+            replace("net.minecraft.tags.", "com.wwaypoints.legacy.tags.")
+            replace("net.minecraft.commands.", "com.wwaypoints.legacy.commands.")
+            replace("com.mojang.blaze3d.vertex.VertexConsumer", "com.wwaypoints.legacy.vertex.VertexConsumer")
+            replace("com.mojang.blaze3d.vertex.BufferBuilder", "com.wwaypoints.legacy.vertex.BufferBuilder")
+            replace("net.minecraft.client.renderer.MultiBufferSource", "com.wwaypoints.legacy.vertex.MultiBufferSource")
+            replace("net.minecraft.client.Camera", "com.wwaypoints.legacy.client.Camera")
+            replace("net.minecraft.client.gui.components.CycleButton", "com.wwaypoints.legacy.gui.components.CycleButton")
+            replace("com.mojang.math.Axis", "com.wwaypoints.legacy.math.Axis")
+            replace("FriendlyByteBuf", "PacketByteBuf")
+            replace("net.minecraft.world.InteractionHand", "com.wwaypoints.legacy.world.InteractionHand")
+            replace("net.minecraft.client.server.IntegratedServer", "com.wwaypoints.legacy.client.IntegratedServer")
+            replace("net.minecraft.network.protocol.game.ClientboundOpenScreenPacket", "com.wwaypoints.legacy.network.ClientboundOpenScreenPacket")
+            replace("net.minecraft.client.renderer.GameRenderer", "com.wwaypoints.legacy.client.GameRenderer")
+            replace("net.minecraft.client.multiplayer.PlayerInfo", "com.wwaypoints.legacy.client.PlayerInfo")
+            replace("net.minecraft.client.resources.DefaultPlayerSkin", "com.wwaypoints.legacy.client.DefaultPlayerSkin")
+            replace("net.minecraft.client.resources.SkinManager", "com.wwaypoints.legacy.client.SkinManager")
+            replace("net.minecraft.client.gui.components.PlayerFaceRenderer", "com.wwaypoints.legacy.gui.components.PlayerFaceRenderer")
+            replace("import net.minecraft.client.gui.components.PlayerFaceRenderer;", "import com.wwaypoints.legacy.gui.components.PlayerFaceRenderer;")
+            replace("net.minecraft.nbt.CompoundTag", "com.wwaypoints.legacy.nbt.CompoundTag")
+            replace("net.minecraft.client.renderer.RenderStateShard", "com.wwaypoints.legacy.vertex.RenderStateShard")
+            replace("com.mojang.blaze3d.platform.NativeImage", "com.wwaypoints.legacy.texture.NativeImage")
+            replace("net.minecraft.client.renderer.texture.DynamicTexture", "com.wwaypoints.legacy.texture.DynamicTexture")
+            replace("net.minecraft.client.renderer.texture.TextureManager", "com.wwaypoints.legacy.texture.TextureManager")
+            replace("com.mojang.blaze3d.systems.RenderSystem", "com.wwaypoints.legacy.render.RenderSystem")
+            replace("org.lwjgl.system.", "com.wwaypoints.legacy.lwjgl.system.")
+            replace("org.lwjgl.PointerBuffer", "com.wwaypoints.legacy.lwjgl.PointerBuffer")
+            replace("org.lwjgl.util.tinyfd.", "com.wwaypoints.legacy.lwjgl.tinyfd.")
+            replace("net.minecraft.core.GlobalPos", "com.wwaypoints.legacy.core.GlobalPos")
+            replace("net.minecraft.world.entity.Pose", "com.wwaypoints.legacy.world.entity.Pose")
+            replace("net.minecraft.world.InteractionResult", "com.wwaypoints.legacy.world.InteractionResult")
+            replace("net.minecraft.SharedConstants", "com.wwaypoints.legacy.SharedConstants")
+            replace("net.minecraft.sounds.", "com.wwaypoints.legacy.sounds.")
+            replace("net.minecraft.client.resources.sounds.SimpleSoundInstance", "com.wwaypoints.legacy.sounds.SimpleSoundInstance")
+            replace("net.minecraft.client.gui.components.events.ContainerEventHandler", "com.wwaypoints.legacy.gui.components.events.ContainerEventHandler")
+            replace("net.minecraft.client.gui.components.events.AbstractContainerEventHandler", "com.wwaypoints.legacy.gui.components.events.AbstractContainerEventHandler")
+            replace("com.mojang.blaze3d.platform.Window", "com.wwaypoints.legacy.client.Window")
+            replace("net.minecraft.client.renderer.rendertype.RenderType", "com.wwaypoints.legacy.vertex.RenderType")
+            replace("net.minecraft.world.phys.shapes.CollisionContext", "com.wwaypoints.legacy.world.phys.shapes.CollisionContext")
+            // Fabric API: prefix only, so the 26.x keybinding/keymapping renames further along the name still apply there;
+            // stand-ins live under com.wwaypoints.legacy.fabric.api with Fabric's package names
+            replace("net.fabricmc.fabric.api.", "com.wwaypoints.legacy.fabric.api.")
+        }
+
         string(current.parsed < "1.21.11") {
             replace("Identifier", "ResourceLocation")
             replace("net.minecraft.util.Util", "net.minecraft.Util")
             replace(".identifier()", ".location()")
             replace(".yRot()", ".getYRot()")
             replace(".xRot()", ".getXRot()")
-            replace("net.minecraft.client.renderer.rendertype.RenderType", "net.minecraft.client.renderer.RenderType")
         }
+
+		// 1.8.9 maps RenderType to its own stand-in (below), so this rename skips it
+		string(current.parsed < "1.21.11" && current.project != "1.8.9-ornithe") {
+			replace("net.minecraft.client.renderer.rendertype.RenderType", "net.minecraft.client.renderer.RenderType")
+		}
 
 		string(current.parsed < "1.21.9") {
 			replace("net.minecraft.world.entity.player.PlayerSkin", "net.minecraft.client.resources.PlayerSkin")

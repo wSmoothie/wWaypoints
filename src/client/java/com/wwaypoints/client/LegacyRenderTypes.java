@@ -1,4 +1,4 @@
-//? if <1.21.5 && fabric {
+//? if <1.21.5 && fabric && !ornithe {
 /*package com.wwaypoints.client;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -58,6 +58,24 @@ final class LegacyRenderTypes {
 			.setOutputState(LegacyRenderStateShardAccessor.wwaypoints$mainTarget())
 			.setTexturingState(LegacyRenderStateShardAccessor.wwaypoints$defaultTexturing())
 			.setWriteMaskState(LegacyRenderStateShardAccessor.wwaypoints$colorWrite());
+	}
+}
+*///?} elif ornithe {
+/*package com.wwaypoints.client;
+
+import net.minecraft.client.renderer.rendertype.RenderType;
+
+// 1.8.9: fixed-function GL state stands in for the render state shards
+final class LegacyRenderTypes {
+	private LegacyRenderTypes() {
+	}
+
+	static RenderType lines(String name, boolean throughWalls, float lineWidth) {
+		return RenderType.lines("wwaypoints_" + name, throughWalls, lineWidth);
+	}
+
+	static RenderType filled(String name, boolean throughWalls) {
+		return RenderType.filled("wwaypoints_" + name, throughWalls);
 	}
 }
 *///?}

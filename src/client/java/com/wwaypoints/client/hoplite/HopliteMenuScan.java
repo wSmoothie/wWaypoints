@@ -1,3 +1,4 @@
+//? if !ornithe {
 package com.wwaypoints.client.hoplite;
 
 import com.wwaypoints.client.compat.CompatScreen;
@@ -232,3 +233,49 @@ final class HopliteMenuScan {
 	}
 	private record Item(int slot, String name, List<String> lore) { }
 }
+//?} else {
+/*package com.wwaypoints.client.hoplite;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+
+// 1.8.9: Hoplite runs on newer versions only, so there are no Hoplite menus to scan
+final class HopliteMenuScan {
+	private HopliteMenuScan() {
+	}
+
+	static Screen backgroundScreen() {
+		return null;
+	}
+
+	static void content(int id) {
+	}
+
+	static boolean suppressSound() {
+		return false;
+	}
+
+	static void cancelPartyScan() {
+	}
+
+	static boolean start(String kind, Runnable callback) {
+		return false;
+	}
+
+	static boolean open(ClientboundOpenScreenPacket packet) {
+		return false;
+	}
+
+	static boolean closed(int id) {
+		return false;
+	}
+
+	static boolean system(String text) {
+		return false;
+	}
+
+	static void tick(Minecraft mc) {
+	}
+}
+*///?}

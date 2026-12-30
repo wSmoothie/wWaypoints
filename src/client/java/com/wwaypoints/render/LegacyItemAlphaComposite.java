@@ -1,4 +1,4 @@
-//? if <1.21.6 {
+//? if <1.21.6 && !ornithe {
 /*package com.wwaypoints.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;

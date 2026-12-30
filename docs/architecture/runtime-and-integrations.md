@@ -215,6 +215,25 @@ the last HUD frame in the current level, off-screen ones included, so visibility
 policy rules stay in the renderer. `WaypointLabelIcon` picks the same letter, item or custom
 image the label shows. Keep the `com.wwaypoints.api` names and signatures stable.
 
+`api/ServerWaypoints` is the public surface for another client mod (PolyPlus decodes
+Apollo for OneClient) to show server-sent waypoints. Callers only change wanted state;
+`ServerWaypointRuntime` reconciles it each tick into a locked "Server Waypoints" system
+folder, so manager replacement on dimension switch or transfer just rebuilds it. Its IDs
+join the Party IDs in the save filter, so nothing is persisted, and undo snapshots leave them
+out, so an undo keeps the live ones and server updates never retire the player's history. `WaypointListMutationPolicy`
+keeps it read-only except hiding, and deletion unless the server set `preventRemoval`;
+labels keep the player's preset layout, with the name in place of a lone icon, but are filled and outlined in the server colour.
+`isShown` tells a caller that draws extras, such as PolyPlus's beams, whether the waypoint shows.
+The caller matches server worlds; the folder stays out of other dimensions viewed in the menu.
+`api/ServerRestrictions` lets the same caller apply a server's mod settings: switching the
+mod off sets `ServerFeaturePolicy`'s separate integration mask, which adds to (never lifts)
+`wwaypoints:policy`, and a death-waypoint override decides only whether a death creates a
+waypoint (existing ones and the saved setting stay). A server can also switch chat coordinate
+links off and lower the per-dimension limit a death on it trims this visit's deaths to (never
+raise it, never remove deaths saved earlier; the player's limit still trims while their own setting is on). All clear with the policy on leave;
+none is saved. Markers and restrictions remember the connection that sent them, because on 1.8.9
+the next server's packets can arrive before the tick that sees the disconnect and join.
+
 `WaylandCursorRecoveryService` owns platform cursor recovery.
 `RealmConnectionContext`, `LanWorldSession`, `WorldContextResolver` and
 `ServerTransferService` own world identity; consult storage rules before changing it.

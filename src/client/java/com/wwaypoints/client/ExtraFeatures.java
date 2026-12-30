@@ -10,7 +10,10 @@ public final class ExtraFeatures {
     private ExtraFeatures() { }
 
     public static boolean enabled(ModConfig config) {
+        //? if !ornithe {
         return config != null && Boolean.TRUE.equals(config.extrasEnabled);
+        //?} else
+        /*return false;*/
     }
 
     /** Imports and settings resets must leave vanilla sneak usable when they turn Extras off. */
@@ -54,6 +57,8 @@ public final class ExtraFeatures {
     }
 
     public static void tick(Minecraft client, ModConfig config, KeyMapping toggle, KeyMapping sign) {
+        //? if ornithe
+        /*if (!enabled(config)) return; // leaves the saved choice for the versions that have Extras*/
         if (config == null || client == null || client.options == null) return;
         if (config.extrasEnabled == null || !config.extrasRechecked) {
             if (toggle == null || sign == null || client.options.keyMappings == null

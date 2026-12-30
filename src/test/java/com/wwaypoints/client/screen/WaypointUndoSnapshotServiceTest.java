@@ -1,9 +1,11 @@
 package com.wwaypoints.client.screen;
 
+import com.wwaypoints.api.ServerWaypoint;
 import com.wwaypoints.client.BlockModelShape;
 import com.wwaypoints.client.ClumpData;
 import com.wwaypoints.client.FolderData;
 import com.wwaypoints.client.GroupData;
+import com.wwaypoints.client.ServerWaypointRuntime;
 import com.wwaypoints.client.Waypoint;
 import com.wwaypoints.client.WaypointManager;
 import com.wwaypoints.client.label.compose.LabelCompositions;
@@ -168,6 +170,34 @@ class WaypointUndoSnapshotServiceTest {
 			assertEquals(3.5f, copy.getLabelFadeStartBlocksOverride());
 			assertEquals(23.75f, copy.getLabelFadeEndBlocksOverride());
 		}
+	}
+
+	@Test
+	void serverWaypointsStayOutOfSnapshotsAndLiveOnesSurviveAnUndo() {
+		ServerWaypointRuntime server = new ServerWaypointRuntime(() -> "server");
+		WaypointManager manager = new WaypointManager();
+		manager.replaceAll(List.of(waypoint("other", Waypoint.Type.NORMAL)), Map.of(), Map.of(), Map.of());
+		server.display(ServerWaypoint.of("rally", "Rally", 1, 64, 1, 0xFF0000));
+		server.display(ServerWaypoint.of("gone", "Gone", 2, 64, 2, 0xFF0000));
+		server.reconcile(manager, true);
+
+		UndoState before = capture(manager);
+		assertEquals(List.of("other"), before.waypoints.stream().map(Waypoint::getId).toList());
+		assertTrue(before.foldersById.isEmpty());
+
+		manager.getById("other").setName("Renamed");
+		server.display(ServerWaypoint.of("rally", "Rally moved", 9, 64, 9, 0xFF0000));
+		server.remove("gone");
+		server.reconcile(manager, true);
+		assertTrue(WaypointListUndoController.hasCurrentExternalRevision(before));
+
+		WaypointUndoSnapshotService.restore(manager, before);
+
+		assertEquals("other", manager.getById("other").getName());
+		List<Waypoint> markers = manager.getInternal().stream()
+			.filter(waypoint -> server.isManaged(waypoint) && waypoint.getType() == Waypoint.Type.NORMAL).toList();
+		assertEquals(List.of("Rally moved"), markers.stream().map(Waypoint::getName).toList());
+		assertNotNull(manager.getFolderIdForWaypoint(markers.get(0).getId()));
 	}
 
 	private static UndoState capture(WaypointManager manager) {

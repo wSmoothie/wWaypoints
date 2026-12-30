@@ -63,6 +63,15 @@ class BackupKeybindingsTest {
         assertThrows(java.io.IOException.class, () -> BackupKeybindings.validate(value));
     }
 
+    //? if !ornithe {
+    @Test void a189BackupsKeyCodesAreLeftOutInsteadOfFailingTheImport() throws Exception {
+        JsonObject value = new JsonObject();
+        value.addProperty("key.sneak", "42");
+        value.addProperty("key.wwaypoints.open_menu", "key.keyboard.m");
+        assertEquals(Map.of("key.wwaypoints.open_menu", "key.keyboard.m"), BackupKeybindings.validate(value));
+    }
+    //?}
+
     @Test void partialRecoveryCanCaptureNamespaceBindingsDespiteCorruptPresetLibrary() throws Exception {
         Path data = root.resolve("wwaypoints");
         Files.createDirectories(data.resolve("config"));

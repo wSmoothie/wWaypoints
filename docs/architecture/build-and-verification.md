@@ -21,6 +21,8 @@ The active and version-control node is `1.21.11-fabric`. Shared handwritten sour
 is under `src/`; `versions/<target>/` contains target-generated source/build output.
 Quilt selects Fabric source behavior through Stonecutter's `codeLoader` constant,
 while retaining its own loader tag and development runtime.
+Ornithe 1.8.9 also counts as Fabric there; its stand-in layer, source lists and
+checks are described in [Minecraft 1.8.9](legacy-1.8.9.md).
 
 Fabric targets with `deps.oneconfig` in `stonecutter.properties.toml` apply
 `gradle/oneclient-compose.gradle.kts`, which preprocesses and compiles `src/oneclient/kotlin`
@@ -59,8 +61,8 @@ the default Fabric client cannot verify a different loader or Minecraft version.
 
 ## Matrix and distribution artifacts
 
-The matrix currently declares 101 nodes: 26 Fabric, 26 Quilt, 25 NeoForge, and
-24 Forge. The public collection tasks name 55 anchors across 16 combined
+The matrix currently declares 102 nodes: 26 Fabric, 26 Quilt, 25 NeoForge, 24 Forge,
+and Ornithe 1.8.9. The public collection tasks name 55 anchors across 16 combined
 Fabric/Quilt, 17 NeoForge and 22 Forge artifacts.
 Recalculate these counts from the scripts when the matrix changes.
 
@@ -194,9 +196,9 @@ are separate gates.
 Reaching the title screen does not verify world/HUD mixin execution, widget
 behavior, or multiplayer synchronization.
 
-CI currently builds twenty-one targets: the six native boundaries `1.20.1-forge`,
+CI currently builds twenty-two targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
-`26.3-neoforge`, plus `1.20.5-quilt`, `1.21.6-fabric`, `1.21.11-fabric`, `1.21.11-forge`, `26.2-forge`,
+`26.3-neoforge`, plus `1.8.9-ornithe`, `1.20.5-quilt`, `1.21.6-fabric`, `1.21.11-fabric`, `1.21.11-forge`, `26.2-forge`,
 `26.3-fabric`, `26.3-quilt`, and all four targets each for 26.4 and 26.4.1. It runs target `build` tasks and captures JARs;
 it is neither a full-matrix build nor a real-client smoke test.
 

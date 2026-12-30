@@ -1,6 +1,7 @@
 package com.wwaypoints.client;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class DeathWaypointService {
 	public static final int COLOR = 0xC8C8C8;
@@ -13,6 +14,10 @@ public final class DeathWaypointService {
 
 	public static boolean isDeathWaypointLike(Waypoint waypoint) {
 		if (waypoint == null || waypoint.getType() != Waypoint.Type.NORMAL) {
+			return false;
+		}
+		// Server waypoints aren't the player's deaths, even when the server names one like a death waypoint.
+		if (ServerWaypointRuntime.isServerId(waypoint.getId())) {
 			return false;
 		}
 		if (waypoint.isDeathWaypoint()) {
@@ -31,6 +36,11 @@ public final class DeathWaypointService {
 	}
 
 	public static boolean trimToLimit(WaypointManager manager, int limit) {
+		return trimToLimit(manager, limit, DeathWaypointService::isDeathWaypointLike);
+	}
+
+	/** Counts and removes only the deaths {@code counted} accepts. */
+	static boolean trimToLimit(WaypointManager manager, int limit, Predicate<Waypoint> counted) {
 		if (manager == null) {
 			return false;
 		}
@@ -42,7 +52,7 @@ public final class DeathWaypointService {
 
 		int deathCount = 0;
 		for (int i = 0, n = internal.size(); i < n; i++) {
-			if (isDeathWaypointLike(internal.get(i))) {
+			if (counted.test(internal.get(i))) {
 				deathCount++;
 			}
 		}
@@ -53,7 +63,7 @@ public final class DeathWaypointService {
 		java.util.ArrayList<Waypoint> deaths = new java.util.ArrayList<>(deathCount);
 		for (int i = 0, n = internal.size(); i < n; i++) {
 			Waypoint waypoint = internal.get(i);
-			if (isDeathWaypointLike(waypoint)) {
+			if (counted.test(waypoint)) {
 				deaths.add(waypoint);
 			}
 		}

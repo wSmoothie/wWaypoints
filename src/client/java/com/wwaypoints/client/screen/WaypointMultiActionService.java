@@ -56,6 +56,13 @@ final class WaypointMultiActionService {
 		return primary != null ? List.of(primary) : List.of();
 	}
 
+	/** The selection without the connected server's own waypoints, which are never shared. */
+	static List<Waypoint> sendSelection(Waypoint primary, Set<String> selectedIds,
+		WaypointManager manager, List<ListEntry> visibleEntries) {
+		return sharingSelection(primary, selectedIds, manager, visibleEntries).stream()
+			.filter(waypoint -> !com.wwaypoints.client.ServerWaypointRuntime.isServerId(waypoint.getId())).toList();
+	}
+
 	static List<Waypoint> selectedWaypoints(Set<String> selectedIds, WaypointManager manager, List<ListEntry> visibleEntries) {
 		List<Waypoint> out = new ArrayList<>();
 		if (selectedIds == null || selectedIds.isEmpty() || manager == null) return out;

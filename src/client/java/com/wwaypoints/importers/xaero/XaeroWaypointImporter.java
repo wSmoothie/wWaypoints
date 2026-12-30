@@ -695,7 +695,7 @@ public final class XaeroWaypointImporter {
 					return id != null ? id.toString() : "minecraft:lava_bucket";
 				}
 			}
-			var item = state.getBlock().asItem();
+			var item = com.wwaypoints.client.compat.BlockItemCompat.item(state);
 			if (item == null || item == Items.AIR) {
 				item = Items.GRASS_BLOCK;
 			}
