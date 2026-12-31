@@ -45,9 +45,14 @@ public abstract class AbstractSliderButton extends AbstractWidget {
 		setValueFromMouse(mouseX);
 	}
 
+	/** Sliders click when let go, not when grabbed. */
+	@Override
+	public void playDownSound() {
+	}
+
 	@Override
 	public void onRelease(double mouseX, double mouseY) {
-		playDownSound();
+		super.playDownSound();
 	}
 
 	@Override

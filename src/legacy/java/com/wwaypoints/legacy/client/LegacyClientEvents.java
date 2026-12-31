@@ -44,5 +44,6 @@ public final class LegacyClientEvents {
 
 	public static void startFrame() {
 		Minecraft.getInstance().sync();
+		com.wwaypoints.legacy.gui.screens.LegacyScreenHost.handleFrameInputs();
 	}
 }

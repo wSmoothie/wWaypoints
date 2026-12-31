@@ -75,6 +75,8 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 		Minecraft shared = Minecraft.getInstance();
 		GuiGraphics graphics = new GuiGraphics(minecraft);
 		try {
+			// Newer versions draw the backdrop before the window; windows that dim the world themselves override it
+			screen.renderBackground(graphics, mouseX, mouseY, partialTick);
 			screen.render(graphics, mouseX, mouseY, partialTick);
 			if (queuedTooltip != null) {
 				graphics.setTooltipForNextFrame(queuedTooltip, queuedTooltipX, queuedTooltipY);
@@ -87,12 +89,21 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 		}
 	}
 
+	/**
+	 * Reads waiting mouse and keyboard events. 1.8.9 does this once a tick, so drags, scrolling and typing moved in 20 steps
+	 * a second at any frame rate; newer versions do it every frame.
+	 */
+	public static void handleFrameInputs() {
+		net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+		if (minecraft.screen instanceof LegacyScreenHost host) host.handleInputs();
+	}
+
 	// ---- mouse ----
 
 	@Override
 	public void handleMouse() {
 		double x = Mouse.getEventX() * (double) width / minecraft.width;
-		double y = height - Mouse.getEventY() * (double) height / minecraft.height - 1;
+		double y = fromTop(Mouse.getEventY(), minecraft.height, height);
 		int button = Mouse.getEventButton();
 		if (button >= 0) {
 			if (Mouse.getEventButtonState()) {
@@ -111,6 +122,11 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 		}
 		lastMouseX = x;
 		lastMouseY = y;
+	}
+
+	/** LWJGL counts rows from the bottom one, 0. Pixels map to the same GUI row the hover highlight uses. */
+	static double fromTop(int eventY, int windowHeight, int guiHeight) {
+		return (windowHeight - 1 - eventY) * (double) guiHeight / windowHeight;
 	}
 
 	/** LWJGL counts 120 per wheel notch, and touchpads send a few at a time; some replacements count whole notches. */

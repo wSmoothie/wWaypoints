@@ -21,7 +21,7 @@ public abstract class CompatScreen extends Screen {
 		super(title);
 	}
 
-	//? if >=1.20.2 && <26 {
+	//? if (>=1.20.2 && <26) || ornithe {
 	/**
 	 * Skips the vanilla backdrop for a popup inside ScreenPopupHost, which has already drawn and dimmed the screen behind it.
 	 *

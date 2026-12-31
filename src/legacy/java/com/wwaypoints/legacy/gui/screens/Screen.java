@@ -90,10 +90,10 @@ public abstract class Screen implements com.wwaypoints.legacy.gui.components.eve
 		for (Renderable renderable : new ArrayList<>(renderables)) renderable.render(graphics, mouseX, mouseY, partialTick);
 	}
 
-	/** The darkened world behind an in-game screen, or the dirt background in menus. */
+	/** Newer versions' shade over the world behind an in-game screen, or the dirt background in menus. */
 	public void renderBackground(GuiGraphics graphics) {
 		if (minecraft.level != null) {
-			graphics.fillGradient(0, 0, width, height, 0xC0101010, 0xD0101010);
+			graphics.fill(0, 0, width, height, 0x40000000);
 		} else {
 			LegacyScreenHost.renderDirtBackground(width, height);
 		}
@@ -185,14 +185,14 @@ public abstract class Screen implements com.wwaypoints.legacy.gui.components.eve
 
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		for (GuiEventListener child : new ArrayList<>(children)) {
-			if (child.mouseClicked(mouseX, mouseY, button)) {
-				setFocused(child);
-				if (button == 0) setDragging(true);
-				return true;
-			}
+		// Only the widget under the mouse is asked, and the click counts as used either way, like Mojang's
+		GuiEventListener child = getChildAt(mouseX, mouseY).orElse(null);
+		if (child == null) return false;
+		if (child.mouseClicked(mouseX, mouseY, button)) {
+			setFocused(child);
+			if (button == 0) setDragging(true);
 		}
-		return false;
+		return true;
 	}
 
 	@Override

@@ -37,7 +37,6 @@ public class ConfirmScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		renderBackground(graphics);
 		graphics.drawCenteredString(font, title, width / 2, 70, 0xFFFFFFFF);
 		int y = 90;
 		for (FormattedCharSequence line : lines) {

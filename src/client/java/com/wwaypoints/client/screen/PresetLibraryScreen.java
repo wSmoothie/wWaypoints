@@ -59,7 +59,7 @@ public final class PresetLibraryScreen extends PresetLibraryScreenState {
 		this.init();
 	}
 
-	//? if >=1.20.2 && <26 {
+	//? if (>=1.20.2 && <26) || ornithe {
 	@Override
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		// The library supplies its own panel surface, including in embedded mode.

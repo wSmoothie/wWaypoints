@@ -166,7 +166,7 @@ public class WaypointListScreen extends WaypointListScreenState {
 		return WaypointListViewportModel.sc(v);
 	}
 
-	//? if >=1.20.2 && <26 {
+	//? if (>=1.20.2 && <26) || ornithe {
 	@Override
 	public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
 		// WaypointListScreenRenderer already draws the configured dim surface.
