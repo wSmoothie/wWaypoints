@@ -7,7 +7,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -138,9 +137,6 @@ public final class WaypointTargetingService {
 			return false;
 		}
 		if (state.is(BlockTags.FLOWERS) || state.is(BlockTags.SMALL_FLOWERS)) {
-			return true;
-		}
-		if (state.getBlock() instanceof BushBlock) {
 			return true;
 		}
 		if (!state.canBeReplaced()) {

@@ -72,7 +72,6 @@ net.minecraft.world.level.block.HalfTransparentBlock
 net.minecraft.world.level.block.StainedGlassBlock
 net.minecraft.world.level.block.SlimeBlock
 net.minecraft.world.level.block.StainedGlassPaneBlock
-net.minecraft.world.level.block.BushBlock
 net.minecraft.world.level.block.DoorBlock
 net.minecraft.world.level.block.TrapDoorBlock
 net.minecraft.world.level.block.FenceGateBlock

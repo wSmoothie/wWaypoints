@@ -31,7 +31,6 @@ public class Block {
 		if (block instanceof net.minecraft.block.SlimeBlock) return new SlimeBlock(block);
 		if (block instanceof net.minecraft.block.TransparentBlock) return new HalfTransparentBlock(block);
 		if (block instanceof net.minecraft.block.StainedGlassPaneBlock) return new StainedGlassPaneBlock(block);
-		if (block instanceof net.minecraft.block.PlantBlock) return new BushBlock(block);
 		if (block instanceof net.minecraft.block.DoorBlock) return new DoorBlock(block);
 		if (block instanceof net.minecraft.block.TrapdoorBlock) return new TrapDoorBlock(block);
 		if (block instanceof net.minecraft.block.FenceGateBlock) return new FenceGateBlock(block);
