@@ -6,7 +6,11 @@ import com.wwaypoints.legacy.fabric.api.client.rendering.v1.WorldRenderEvents;
 import com.wwaypoints.legacy.vertex.MultiBufferSource;
 import com.wwaypoints.legacy.vertex.PoseStack;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.block.BlockLayer;
+import net.minecraft.client.render.platform.GlStateManager;
+import net.minecraft.client.render.texture.TextureAtlas;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -25,12 +29,14 @@ public abstract class GameRendererWorldMixin {
 		// third-person view), like Mojang's
 		Camera camera = Camera.current();
 		com.wwaypoints.legacy.world.phys.Vec3 offset = camera.originOffset();
-		net.minecraft.client.render.platform.GlStateManager.pushMatrix();
-		net.minecraft.client.render.platform.GlStateManager.translated(offset.x, offset.y, offset.z);
+		GlStateManager.pushMatrix();
+		GlStateManager.translated(offset.x, offset.y, offset.z);
 		try {
+			MultiBufferSource.BufferSource.beforeDepthTested(() -> wwaypoints$waterDepth(pass, tickDelta, offset));
 			WorldRenderEvents.fireLast(context(tickDelta));
 		} finally {
-			net.minecraft.client.render.platform.GlStateManager.popMatrix();
+			MultiBufferSource.BufferSource.beforeDepthTested(null);
+			GlStateManager.popMatrix();
 		}
 	}
 
@@ -50,6 +56,27 @@ public abstract class GameRendererWorldMixin {
 		if (!WorldRenderEvents.fireBeforeBlockOutline(null, net.minecraft.client.Minecraft.getInstance().crosshairTarget)) {
 			cir.setReturnValue(false);
 		}
+	}
+
+	/**
+	 * Newer versions keep the depth of water, ice and stained glass, so an outline behind them is hidden. 1.8.9 only keeps
+	 * their colour; this adds their depth without drawing them again.
+	 */
+	@Unique
+	private static void wwaypoints$waterDepth(int pass, float tickDelta, com.wwaypoints.legacy.world.phys.Vec3 offset) {
+		var minecraft = net.minecraft.client.Minecraft.getInstance();
+		if (minecraft.options.anaglyph) return; // draws each eye under its own colour mask
+		GlStateManager.pushMatrix();
+		GlStateManager.translated(-offset.x, -offset.y, -offset.z);
+		GlStateManager.colorMask(false, false, false, false);
+		GlStateManager.depthMask(true);
+		GlStateManager.enableDepthTest();
+		GlStateManager.disableAlphaTest();
+		minecraft.getTextureManager().bind(TextureAtlas.BLOCKS_LOCATION);
+		minecraft.worldRenderer.render(BlockLayer.TRANSLUCENT, tickDelta, pass, minecraft.getCamera());
+		GlStateManager.enableAlphaTest();
+		GlStateManager.colorMask(true, true, true, true);
+		GlStateManager.popMatrix();
 	}
 
 	private static WorldRenderContext context(float tickDelta) {

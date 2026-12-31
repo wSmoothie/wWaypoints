@@ -20,6 +20,12 @@ public interface MultiBufferSource {
 	/** Mojang's immediate buffer source. */
 	final class BufferSource implements MultiBufferSource {
 		private final Map<RenderType, Batch> batches = new LinkedHashMap<>();
+		/** Runs once per world pass, before the first batch that other things in the world can hide. */
+		private static Runnable beforeDepthTested;
+
+		public static void beforeDepthTested(Runnable action) {
+			beforeDepthTested = action;
+		}
 
 		@Override
 		public VertexConsumer getBuffer(RenderType type) {
@@ -27,13 +33,22 @@ public interface MultiBufferSource {
 		}
 
 		public void endBatch() {
-			for (Batch batch : batches.values()) batch.draw();
+			for (Batch batch : batches.values()) draw(batch);
 			batches.clear();
 		}
 
 		public void endBatch(RenderType type) {
 			Batch batch = batches.remove(type);
-			if (batch != null) batch.draw();
+			if (batch != null) draw(batch);
+		}
+
+		private void draw(Batch batch) {
+			if (batch.count > 0 && beforeDepthTested != null && batch.type.isDepthTested()) {
+				Runnable first = beforeDepthTested;
+				beforeDepthTested = null;
+				first.run();
+			}
+			batch.draw();
 		}
 
 		public void endLastBatch() {
@@ -86,14 +101,18 @@ public interface MultiBufferSource {
 		void draw() {
 			if (count == 0) return;
 			type.setupRenderState();
+			if (type.isLines()) {
+				ScreenLines.draw(positions, colors, count, type.lineWidth());
+				type.clearRenderState();
+				count = 0;
+				return;
+			}
 			Tesselator tesselator = Tesselator.getInstance();
 			net.minecraft.client.render.vertex.BufferBuilder buffer = tesselator.getBuffer();
 			buffer.begin(type.glMode(), DefaultVertexFormat.POSITION_COLOR);
-			// Mojang draws lines slightly closer to the camera, so far edges don't flicker against their block
-			double scale = type.isLines() && type.isDepthTested() ? 1.0 - 1.0 / 4096.0 : 1.0;
 			for (int i = 0; i < count; i++) {
 				int c = colors[i];
-				buffer.vertex(positions[i * 3] * scale, positions[i * 3 + 1] * scale, positions[i * 3 + 2] * scale)
+				buffer.vertex(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
 					.color((c >>> 24) & 0xFF, (c >>> 16) & 0xFF, (c >>> 8) & 0xFF, c & 0xFF).nextVertex();
 			}
 			tesselator.end();

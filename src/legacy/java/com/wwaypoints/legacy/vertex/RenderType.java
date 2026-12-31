@@ -44,6 +44,10 @@ public final class RenderType {
 		return depthTest;
 	}
 
+	float lineWidth() {
+		return lineWidth;
+	}
+
 	boolean isLines() {
 		return glMode == GL11.GL_LINES;
 	}
@@ -64,15 +68,13 @@ public final class RenderType {
 			GlStateManager.disableDepthTest();
 		}
 		GlStateManager.depthMask(false);
-		if (isLines()) GL11.glLineWidth(lineWidth);
-		// pull lines and faces slightly towards the camera so they don't fight with the block surface
+		// pull faces slightly towards the camera so they don't fight with the block surface
 		GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
 		GL11.glPolygonOffset(-1.0F, -10.0F);
 	}
 
 	void clearRenderState() {
 		GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-		if (isLines()) GL11.glLineWidth(1.0F);
 		GlStateManager.depthMask(true);
 		GlStateManager.enableDepthTest();
 		GlStateManager.depthFunc(GL11.GL_LEQUAL);
