@@ -28,6 +28,17 @@ class LegacyTextTest {
 	}
 
 	@Test
+	void itemTooltipsAndShiftClickSurviveARoundTrip() {
+		Text item = new LiteralText("[Sword]");
+		var tooltip = new net.minecraft.text.HoverEvent(net.minecraft.text.HoverEvent.Action.SHOW_ITEM, new LiteralText("{id:276}"));
+		item.setStyle(new net.minecraft.text.Style().setHoverEvent(tooltip).setInsertion("Steve"));
+
+		Text back = parts(LegacyText.toLegacy(LegacyText.fromLegacy(item))).get(0);
+		assertSame(tooltip, back.getStyle().getHoverEvent());
+		assertEquals("Steve", back.getStyle().getInsertion());
+	}
+
+	@Test
 	void plainTextAndColoursSurviveARoundTrip() {
 		Text legacy = new LiteralText("at ");
 		legacy.setStyle(new net.minecraft.text.Style().setColor(Formatting.RED));

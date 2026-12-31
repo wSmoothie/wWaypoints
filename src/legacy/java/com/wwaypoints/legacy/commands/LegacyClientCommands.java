@@ -40,6 +40,21 @@ public final class LegacyClientCommands {
 		return true;
 	}
 
+	/** What Tab can fill in for {@code message}, a client command with a space after its name; null for any other text. */
+	public static java.util.List<String> argumentSuggestions(String message) {
+		int space = message.indexOf(' ');
+		if (!message.startsWith("/") || space < 0 || DISPATCHER.getRoot().getChild(message.substring(1, space)) == null) return null;
+		return DISPATCHER.getCompletionSuggestions(DISPATCHER.parse(message.substring(1), SOURCE)).join().getList().stream()
+			.map(com.mojang.brigadier.suggestion.Suggestion::getText).toList();
+	}
+
+	/** The client commands, with their slash, that start with {@code message}. */
+	public static java.util.List<String> nameSuggestions(String message) {
+		if (!message.startsWith("/") || message.indexOf(' ') >= 0) return java.util.List.of();
+		return DISPATCHER.getRoot().getChildren().stream().map(node -> "/" + node.getName())
+			.filter(name -> name.startsWith(message.toLowerCase(java.util.Locale.ROOT))).toList();
+	}
+
 	private static void report(Component message) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.gui != null) minecraft.gui.getChat().addMessage(message);

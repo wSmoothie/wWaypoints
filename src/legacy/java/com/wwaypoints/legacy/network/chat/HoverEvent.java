@@ -10,6 +10,11 @@ public final class HoverEvent {
 		this.value = value;
 	}
 
+	/** An item, player or achievement tooltip, which only 1.8.9 itself reads; kept so converting a line doesn't lose it. */
+	public static HoverEvent original(Object event) {
+		return new HoverEvent(Action.ORIGINAL, event);
+	}
+
 	public Action<?> getAction() {
 		return action;
 	}
@@ -31,6 +36,8 @@ public final class HoverEvent {
 
 	public static final class Action<T> {
 		public static final Action<Component> SHOW_TEXT = new Action<>("show_text");
+
+		public static final Action<Object> ORIGINAL = new Action<>("original");
 
 		private final String name;
 

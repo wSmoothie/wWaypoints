@@ -12,8 +12,8 @@ import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 
 /**
- * Converts the shared code's text to 1.8.9 chat text and back, run by run, keeping colours, formats, click events and
- * text tooltips. {@code §} codes inside 1.8.9 text become styles, so the plain text matches what the player reads.
+ * Converts the shared code's text to 1.8.9 chat text and back, run by run, keeping colours, formats, click events,
+ * tooltips and what shift-clicking inserts. {@code §} codes inside 1.8.9 text become styles, so the plain text matches what the player reads.
  */
 public final class LegacyText {
 	private LegacyText() {
@@ -62,6 +62,8 @@ public final class LegacyText {
 		HoverEvent hover = style.getHoverEvent();
 		Component tooltip = hover == null ? null : hover.getValue(HoverEvent.Action.SHOW_TEXT);
 		if (tooltip != null) legacy.setHoverEvent(new net.minecraft.text.HoverEvent(net.minecraft.text.HoverEvent.Action.SHOW_TEXT, toLegacy(tooltip)));
+		else if (hover != null && hover.getValue(HoverEvent.Action.ORIGINAL) instanceof net.minecraft.text.HoverEvent original) legacy.setHoverEvent(original);
+		if (style.getInsertion() != null) legacy.setInsertion(style.getInsertion());
 		return legacy;
 	}
 
@@ -89,7 +91,10 @@ public final class LegacyText {
 		net.minecraft.text.HoverEvent hover = legacy.getHoverEvent();
 		if (hover != null && hover.getAction() == net.minecraft.text.HoverEvent.Action.SHOW_TEXT && hover.getValue() != null) {
 			style = style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, fromLegacy(hover.getValue())));
+		} else if (hover != null) {
+			style = style.withHoverEvent(HoverEvent.original(hover));
 		}
+		if (legacy.getInsertion() != null) style = style.withInsertion(legacy.getInsertion());
 		return style;
 	}
 

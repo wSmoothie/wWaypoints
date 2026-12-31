@@ -6,7 +6,7 @@ import java.util.Objects;
 
 /** 1.8.9 stand-in for Mojang's immutable text {@code Style}. Null fields mean "inherit". */
 public final class Style {
-	public static final Style EMPTY = new Style(null, null, null, null, null, null, null, null);
+	public static final Style EMPTY = new Style(null, null, null, null, null, null, null, null, null);
 
 	private final TextColor color;
 	private final Boolean bold;
@@ -16,9 +16,11 @@ public final class Style {
 	private final Boolean obfuscated;
 	private final ClickEvent clickEvent;
 	private final HoverEvent hoverEvent;
+	/** What shift-clicking the text types into the chat box. */
+	private final String insertion;
 
 	private Style(TextColor color, Boolean bold, Boolean italic, Boolean underlined, Boolean strikethrough, Boolean obfuscated,
-		ClickEvent clickEvent, HoverEvent hoverEvent) {
+		ClickEvent clickEvent, HoverEvent hoverEvent, String insertion) {
 		this.color = color;
 		this.bold = bold;
 		this.italic = italic;
@@ -27,6 +29,7 @@ public final class Style {
 		this.obfuscated = obfuscated;
 		this.clickEvent = clickEvent;
 		this.hoverEvent = hoverEvent;
+		this.insertion = insertion;
 	}
 
 	public TextColor getColor() {
@@ -66,7 +69,7 @@ public final class Style {
 	}
 
 	public Style withColor(TextColor color) {
-		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent);
+		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withColor(ChatFormatting formatting) {
@@ -78,31 +81,39 @@ public final class Style {
 	}
 
 	public Style withBold(Boolean value) {
-		return new Style(color, value, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent);
+		return new Style(color, value, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withItalic(Boolean value) {
-		return new Style(color, bold, value, underlined, strikethrough, obfuscated, clickEvent, hoverEvent);
+		return new Style(color, bold, value, underlined, strikethrough, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withUnderlined(Boolean value) {
-		return new Style(color, bold, italic, value, strikethrough, obfuscated, clickEvent, hoverEvent);
+		return new Style(color, bold, italic, value, strikethrough, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withStrikethrough(Boolean value) {
-		return new Style(color, bold, italic, underlined, value, obfuscated, clickEvent, hoverEvent);
+		return new Style(color, bold, italic, underlined, value, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withObfuscated(Boolean value) {
-		return new Style(color, bold, italic, underlined, strikethrough, value, clickEvent, hoverEvent);
+		return new Style(color, bold, italic, underlined, strikethrough, value, clickEvent, hoverEvent, insertion);
 	}
 
 	public Style withClickEvent(ClickEvent event) {
-		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, event, hoverEvent);
+		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, event, hoverEvent, insertion);
 	}
 
 	public Style withHoverEvent(HoverEvent event) {
-		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, event);
+		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, event, insertion);
+	}
+
+	public String getInsertion() {
+		return insertion;
+	}
+
+	public Style withInsertion(String text) {
+		return new Style(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent, text);
 	}
 
 	public Style applyFormat(ChatFormatting formatting) {
@@ -130,7 +141,7 @@ public final class Style {
 		return new Style(color != null ? color : parent.color, bold != null ? bold : parent.bold, italic != null ? italic : parent.italic,
 			underlined != null ? underlined : parent.underlined, strikethrough != null ? strikethrough : parent.strikethrough,
 			obfuscated != null ? obfuscated : parent.obfuscated, clickEvent != null ? clickEvent : parent.clickEvent,
-			hoverEvent != null ? hoverEvent : parent.hoverEvent);
+			hoverEvent != null ? hoverEvent : parent.hoverEvent, insertion != null ? insertion : parent.insertion);
 	}
 
 	/** The {@code §} codes that select this style after a reset, for the 1.8.9 font renderer. */
@@ -171,11 +182,11 @@ public final class Style {
 		return Objects.equals(color, style.color) && Objects.equals(bold, style.bold) && Objects.equals(italic, style.italic)
 			&& Objects.equals(underlined, style.underlined) && Objects.equals(strikethrough, style.strikethrough)
 			&& Objects.equals(obfuscated, style.obfuscated) && Objects.equals(clickEvent, style.clickEvent)
-			&& Objects.equals(hoverEvent, style.hoverEvent);
+			&& Objects.equals(hoverEvent, style.hoverEvent) && Objects.equals(insertion, style.insertion);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent);
+		return Objects.hash(color, bold, italic, underlined, strikethrough, obfuscated, clickEvent, hoverEvent, insertion);
 	}
 }
