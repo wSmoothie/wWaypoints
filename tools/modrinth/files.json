@@ -3,6 +3,12 @@
   "mod_id": "wwaypoints",
   "title": "wWaypoints",
   "environment": "client_only",
+  "curseforge": {
+    "project": 1628161,
+    "environments": ["Client"],
+    "loaders": {"fabric": "Fabric", "quilt": "Quilt", "neoforge": "NeoForge", "forge": "Forge"},
+    "relations": {"P7dR8mSH": "fabric-api", "mOgUt4GM": "modmenu"}
+  },
   "groups": [
     {
       "name": "Fabric",

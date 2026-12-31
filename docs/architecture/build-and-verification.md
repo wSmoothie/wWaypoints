@@ -92,6 +92,8 @@ with the release text as changelog; a pre-release becomes a beta. Attach every j
 [files.json](../../tools/modrinth/files.json) lists each jar's Minecraft versions, loaders and dependencies, so update it in
 the same change that adds, removes or splits a public artifact. A missing, unlisted or mismatched jar stops the run before
 any upload. Re-running a failed run skips files already on Modrinth. Starting the workflow by hand only checks a release.
+[curseforge.yml](../../.github/workflows/curseforge.yml) does the same for CurseForge, except Ornithe, which CurseForge has no
+loader for. It keeps its own upload record, so after a failure re-run that job instead of starting a new run.
 
 The opt-in [compact bundle packager](../../tools/universal-bundle/README.md)
 adds three experimental JARs: shared Fabric/Quilt, Forge, and NeoForge.

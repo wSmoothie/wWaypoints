@@ -1,0 +1,59 @@
+name: curseforge
+# Publishing a GitHub release uploads its jars to CurseForge. Attach every jar before publishing.
+# If an upload stops halfway, re-run the failed job: only that run knows what was already uploaded.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release to check
+        required: true
+      upload:
+        description: upload it too; only for a release that never went to CurseForge
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: curseforge
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Keep both: a re-run keeps the original actor but can be started by someone else.
+    if: github.actor == 'wSmoothie' && github.triggering_actor == 'wSmoothie'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Holds CURSEFORGE_TOKEN and only accepts main and tags.
+    environment: curseforge
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/modrinth
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,body,isPrerelease,isDraft > "$RUNNER_TEMP/release.json"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.jar' --dir "$RUNNER_TEMP/jars"
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: curseforge-record.json
+          key: curseforge-${{ env.TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: curseforge-${{ env.TAG }}-
+      - name: Check, then upload
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          UPLOAD: ${{ (github.event_name == 'release' || inputs.upload) && '--upload' || '' }}
+        run: python3 -u tools/modrinth/curseforge.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/jars" curseforge-record.json $UPLOAD
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: always() && hashFiles('curseforge-record.json') != ''
+        with:
+          path: curseforge-record.json
+          key: curseforge-${{ env.TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
