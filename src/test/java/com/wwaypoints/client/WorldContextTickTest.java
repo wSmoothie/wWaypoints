@@ -82,6 +82,17 @@ class WorldContextTickTest {
 	}
 
 	@Test
+	void aDisconnectBeforeTheFirstJoinSavesNothing() throws Exception {
+		assumeSharingCanStart();
+		WaypointStorage.clearActiveLocation();
+		long before = WaypointsClient.waypointSaveSequence();
+
+		WaypointsClient.handleWorldDisconnect();
+
+		assertEquals(before, WaypointsClient.waypointSaveSequence());
+	}
+
+	@Test
 	void changingDimensionInAWorldStillSavesTheOldOneAndLoadsTheNewOne() throws Exception {
 		assumeSharingCanStart();
 		WaypointStorage.saveByDimensionId("sp_Home", OVERWORLD, List.of(waypoint("base")), Map.of(), Map.of(), Map.of(),

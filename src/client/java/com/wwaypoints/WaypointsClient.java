@@ -70,7 +70,6 @@ public class WaypointsClient
 
 	private static final String DEFAULT_ICON_ID = "minecraft:grass_block";
 	private static String currentWorldId = "default";
-	private static boolean inWorld;
 	private static String currentDimensionId = "minecraft:overworld";
 	private static String activeDimensionId = "minecraft:overworld";
 	private static volatile long waypointSaveSequence;
@@ -429,7 +428,6 @@ public class WaypointsClient
 		String resolvedWorldId = WorldContextResolver.worldId(client);
 		serverTransferService.onWorldJoin(client);
 		currentWorldId = resolvedWorldId;
-		inWorld = true;
 		currentDimensionId = resolveDimensionId(client);
 		activeDimensionId = currentDimensionId;
 		WaypointStorage.setActiveLocation(WorldContextResolver.joinWorldLocation(client, resolvedWorldId));
@@ -461,8 +459,7 @@ public class WaypointsClient
 	/** {@code leavingServer} false reloads this world's waypoints without leaving, so what the server sent stays. */
 	public static void handleWorldDisconnect(boolean leavingServer) {
 		// Forge and NeoForge also report a disconnect before the first join, when there is nothing to save yet.
-		if (inWorld) saveWaypoints();
-		inWorld = false;
+		if (WaypointStorage.getActiveLocation() != null) saveWaypoints();
 		WaypointStorage.finishPendingSaves();
 		Object departing = leavingServer ? ServerWaypointRuntime.get().onDisconnect(waypointManager) : null;
 		WaypointSharingService.get().onWorldDisconnect();
