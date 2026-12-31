@@ -7,6 +7,8 @@
  {"target": "1\\.8\\.9-ornithe", "where": ".*", "what": "SettingsRevertButton \"Revert .*\\(.*\\).*\"\\.x", "why": "1.8.9's own font makes quotes, brackets and * one pixel wider. The button follows the setting's name."},
  {"target": "1\\.8\\.9-ornithe", "where": "(blocks|hidden-hud)", "what": "(saved\\.items\\[\\d+\\]\\.blockModelShape\\..*|result)", "why": "A few blocks, such as the brewing stand's base, are shaped differently in 1.8.9 itself."},
  {"target": "1\\.(20(\\.\\d)?|21(\\.[1-5])?)-.*", "where": ".*", "what": "EditBox .*\\.centered", "why": "Minecraft can't centre text in a box before 1.21.6."},
+ {"target": "1\\.(20(\\.\\d)?|21(\\.[1-5])?)-.*", "where": "(settings-.*|.*-settings|.*label-stylist)", "what": "backdrop", "why": "Before 1.21.6, Settings doesn't get Minecraft's own shade on top of ours."},
+ {"target": "26\\..*", "where": "(list|list-.*|details-.*|context-.*|scale-\\d-(list|details))", "what": "backdrop", "why": "On 26.x Minecraft also blurs and shades the world behind the waypoint list."},
  {"target": "26\\.(3|4|4\\.1)-.*", "where": "keyNames", "what": "(left\\.win|keypad\\..*)", "why": "Minecraft 26.3 renamed these keys."},
  {"target": "26\\.(4|4\\.1)-.*", "where": "(preset-library|list-button-manage-presets|details-button-manage-presets)", "what": "RenderCallbackWidget .*", "why": "26.4 draws the parts of this list through extra empty widgets."},
  {"target": "1\\.8\\.9-ornithe", "where": "icon-picker-search", "what": "picture", "why": "1.8.9 has fewer items, so fewer icons match the search."}
