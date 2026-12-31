@@ -134,9 +134,9 @@ public final class InputConstants {
 			return name;
 		}
 
-		/** A short label: the letter for letter keys, otherwise the readable part of the name. */
+		/** Mojang's label: the character a key types, otherwise its readable name. */
 		public Component getDisplayName() {
-			if (this == UNKNOWN || value == GLFW.GLFW_KEY_UNKNOWN && type == Type.KEYSYM) return Component.literal("Not bound");
+			if (this == UNKNOWN || value == GLFW.GLFW_KEY_UNKNOWN && type == Type.KEYSYM) return Component.literal("Not Bound");
 			if (type == Type.MOUSE) {
 				return Component.literal(switch (value) {
 					case 0 -> "Left Button";
@@ -145,9 +145,17 @@ public final class InputConstants {
 					default -> "Button " + (value + 1);
 				});
 			}
-			String last = name.substring(name.lastIndexOf('.', name.length() - 1) + 1);
-			String readable = name.substring(type.prefix.length() + 1).replace('.', ' ');
-			return Component.literal(last.length() == 1 ? last.toUpperCase(Locale.ROOT) : capitalize(readable));
+			if (type == Type.KEYSYM) {
+				// GLFW numbers keys by the character they type on a US layout
+				if (value > GLFW.GLFW_KEY_SPACE && value <= GLFW.GLFW_KEY_GRAVE_ACCENT) return Component.literal(String.valueOf((char) value));
+				if (value >= GLFW.GLFW_KEY_KP_0 && value <= GLFW.GLFW_KEY_KP_ADD) {
+					return Component.literal(String.valueOf("0123456789./*-+".charAt(value - GLFW.GLFW_KEY_KP_0)));
+				}
+				if (value >= GLFW.GLFW_KEY_RIGHT && value <= GLFW.GLFW_KEY_UP) {
+					return Component.literal(capitalize(name.substring(type.prefix.length() + 1)) + " Arrow");
+				}
+			}
+			return Component.literal(capitalize(name.substring(type.prefix.length() + 1).replace('.', ' ')));
 		}
 
 		private static String capitalize(String text) {

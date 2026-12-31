@@ -30,7 +30,7 @@ public final class Font {
 	}
 
 	public int width(String text) {
-		return text == null ? 0 : renderer.getWidth(text);
+		return text == null ? 0 : measure(text);
 	}
 
 	public int width(Component text) {
@@ -39,17 +39,17 @@ public final class Font {
 
 	public int width(FormattedCharSequence text) {
 		int[] width = {0};
-		forEachRun(text, (style, run) -> width[0] += renderer.getWidth(formatCodes(style) + run));
+		forEachRun(text, (style, run) -> width[0] += measure(formatCodes(style) + run));
 		return width[0];
 	}
 
 	/** The longest start of {@code text} that fits in {@code maxWidth}. */
 	public String plainSubstrByWidth(String text, int maxWidth) {
-		return text == null ? "" : renderer.trim(text, maxWidth);
+		return text == null ? "" : trim(text, maxWidth, false);
 	}
 
 	public String plainSubstrByWidth(String text, int maxWidth, boolean fromEnd) {
-		return text == null ? "" : renderer.trim(text, maxWidth, fromEnd);
+		return text == null ? "" : trim(text, maxWidth, fromEnd);
 	}
 
 	/** Word-wraps styled text to lines no wider than {@code maxWidth}. */
@@ -65,7 +65,7 @@ public final class Font {
 				String codes = formatCodes(style);
 				while (!piece.isEmpty()) {
 					int room = Math.max(0, maxWidth - lineWidth[0]);
-					String trimmed = renderer.trim(codes + piece, room);
+					String trimmed = trim(codes + piece, room, false);
 					String fits = trimmed.length() > codes.length() ? trimmed.substring(codes.length()) : "";
 					if (fits.length() < piece.length()) {
 						int space = fits.lastIndexOf(' ');
@@ -75,7 +75,7 @@ public final class Font {
 					}
 					if (!fits.isEmpty()) {
 						line.add(FormattedCharSequence.forward(fits, style));
-						lineWidth[0] += renderer.getWidth(codes + fits);
+						lineWidth[0] += measure(codes + fits);
 						piece = piece.substring(fits.length());
 					}
 					if (!piece.isEmpty()) {
@@ -117,7 +117,7 @@ public final class Font {
 		if (text == null || text.isEmpty()) return (int) x;
 		boolean translucent = beginTranslucent(argb);
 		try {
-			return renderer.draw(text, x, y, opaque(argb), shadow);
+			return drawPieces(text, x, y, opaque(argb), shadow);
 		} finally {
 			if (translucent) GlStateManager.disableBlend();
 		}
@@ -130,12 +130,68 @@ public final class Font {
 			forEachRun(text, (style, run) -> {
 				int color = style.getColor() != null ? (argb & 0xFF000000) | style.getColor().getValue() : argb;
 				String drawn = formatCodes(style) + run;
-				renderer.draw(drawn, cursor[0], y, opaque(color), shadow);
-				cursor[0] += renderer.getWidth(drawn);
+				drawPieces(drawn, cursor[0], y, opaque(color), shadow);
+				cursor[0] += measure(drawn);
 			});
 		} finally {
 			if (translucent) GlStateManager.disableBlend();
 		}
+		return (int) cursor[0];
+	}
+
+	private interface Piece {
+		/** {@code symbol} is 0 for ordinary text. */
+		void accept(String text, char symbol);
+	}
+
+	/** Splits off the symbols {@link SymbolGlyphs} draws; the {@code §} codes before one still apply after it. */
+	private static void forEachPiece(String text, Piece piece) {
+		StringBuilder plain = new StringBuilder();
+		StringBuilder codes = new StringBuilder();
+		for (int i = 0; i < text.length(); i++) {
+			char character = text.charAt(i);
+			if (SymbolGlyphs.isSymbol(character)) {
+				if (plain.length() > codes.length()) piece.accept(plain.toString(), (char) 0);
+				piece.accept(null, character);
+				plain.setLength(0);
+				plain.append(codes);
+			} else {
+				plain.append(SymbolGlyphs.plain(character));
+				if (character == '\u00A7' && i + 1 < text.length()) {
+					plain.append(text.charAt(i + 1));
+					codes.append(character).append(text.charAt(++i));
+				}
+			}
+		}
+		if (plain.length() > 0) piece.accept(plain.toString(), (char) 0);
+	}
+
+	private int measure(String text) {
+		if (!SymbolGlyphs.needsHelp(text)) return renderer.getWidth(text);
+		int[] width = {0};
+		forEachPiece(text, (plain, symbol) -> width[0] += symbol == 0 ? renderer.getWidth(plain) : SymbolGlyphs.advance(symbol));
+		return width[0];
+	}
+
+	private String trim(String text, int maxWidth, boolean fromEnd) {
+		if (!SymbolGlyphs.needsHelp(text)) return renderer.trim(text, maxWidth, fromEnd);
+		int length = text.length();
+		while (length > 0 && measure(fromEnd ? text.substring(text.length() - length) : text.substring(0, length)) > maxWidth) length--;
+		return fromEnd ? text.substring(text.length() - length) : text.substring(0, length);
+	}
+
+	private int drawPieces(String text, float x, float y, int argb, boolean shadow) {
+		if (!SymbolGlyphs.needsHelp(text)) return renderer.draw(text, x, y, argb, shadow);
+		float[] cursor = {x};
+		forEachPiece(text, (plain, symbol) -> {
+			if (symbol == 0) {
+				renderer.draw(plain, cursor[0], y, argb, shadow);
+				cursor[0] += renderer.getWidth(plain);
+			} else {
+				SymbolGlyphs.draw(symbol, cursor[0], y, argb, shadow);
+				cursor[0] += SymbolGlyphs.advance(symbol);
+			}
+		});
 		return (int) cursor[0];
 	}
 

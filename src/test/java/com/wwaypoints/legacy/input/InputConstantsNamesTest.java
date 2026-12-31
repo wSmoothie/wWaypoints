@@ -24,6 +24,23 @@ class InputConstantsNamesTest {
 	}
 
 	@Test
+	void labelsReadLikeNewerVersions() {
+		assertEquals("-", label(GLFW.GLFW_KEY_MINUS));
+		assertEquals("[", label(GLFW.GLFW_KEY_LEFT_BRACKET));
+		assertEquals("M", label(GLFW.GLFW_KEY_M));
+		assertEquals("7", label(GLFW.GLFW_KEY_KP_7));
+		assertEquals("+", label(GLFW.GLFW_KEY_KP_ADD));
+		assertEquals("Up Arrow", label(GLFW.GLFW_KEY_UP));
+		assertEquals("Space", label(GLFW.GLFW_KEY_SPACE));
+		assertEquals("Left Shift", label(GLFW.GLFW_KEY_LEFT_SHIFT));
+		assertEquals("Not Bound", InputConstants.UNKNOWN.getDisplayName().getString());
+	}
+
+	private static String label(int key) {
+		return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
+	}
+
+	@Test
 	void bothSpellingsReadBack() {
 		assertEquals(GLFW.GLFW_KEY_KP_1, InputConstants.getKey("key.keyboard.keypad.1").getValue());
 		assertEquals(GLFW.GLFW_KEY_KP_1, InputConstants.getKey("key.keyboard.kp.1").getValue());
