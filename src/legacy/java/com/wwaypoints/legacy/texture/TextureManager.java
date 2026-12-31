@@ -20,7 +20,9 @@ public final class TextureManager {
 	}
 
 	public void release(ResourceLocation id) {
-		manager.close(legacy(id));
+		Identifier location = legacy(id);
+		manager.close(location);
+		((com.wwaypoints.legacy.mixin.TextureManagerAccessor) manager).wwaypoints$textures().remove(location);
 	}
 
 	public void bindForSetup(ResourceLocation id) {
