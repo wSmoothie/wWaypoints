@@ -21,6 +21,20 @@ public abstract class CompatScreen extends Screen {
 		super(title);
 	}
 
+	//? if >=1.20.2 && <26 {
+	/**
+	 * Skips the vanilla backdrop for a popup inside ScreenPopupHost, which has already drawn and dimmed the screen behind it.
+	 *
+	 * Before 1.21.6 Screen.render draws the backdrop, and our windows call it after painting their panel. From 1.20.5
+	 * that blurred the panel itself, so its text could not be read; a client's stronger menu blur made it worse.
+	 */
+	@Override
+	public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+		if (com.wwaypoints.client.screen.ScreenPopupHost.isRenderingHostedPopup()) return;
+		super.renderBackground(graphics, mouseX, mouseY, delta);
+	}
+	//?}
+
 	//? if >=26.4 {
 	/*@Override
 	public final void extractRenderState(GuiGraphicsExtractor extractor) {

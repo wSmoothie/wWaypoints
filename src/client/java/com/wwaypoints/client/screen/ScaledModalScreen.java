@@ -132,33 +132,6 @@ abstract class ScaledModalScreen extends com.wwaypoints.client.compat.CompatScre
 		return super.keyPressed(event);
 	}
 
-	//? if >=1.20.2 && <26 {
-	/**
-	 * Suppress the vanilla backdrop while this popup is hosted.
-	 *
-	 * Screen.render calls renderBackground on these versions, and a hosted popup
-	 * is rendered by ScreenPopupHost after it has already drawn the screen behind
-	 * it and dimmed it. Letting the vanilla backdrop run again re-rendered that
-	 * backdrop over the panel this method has just painted and, worse, ran a
-	 * second full-screen blur post-process in the same frame, over a frame that
-	 * already contained the first one.
-	 *
-	 * Vanilla mostly got away with it because its blur is subtle and idempotent
-	 * enough to hide the mistake. Clients that supply their own, stronger menu
-	 * blur do not: the popup came up progressively blurred and the frame it was
-	 * composited into was no longer the one the host had built, which is what
-	 * made the message popup unreadable on Lunar Client.
-	 *
-	 * Unhosted popups still want the vanilla backdrop, so only the hosted case is
-	 * skipped.
-	 */
-	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		if (ScreenPopupHost.isRenderingHostedPopup()) return;
-		super.renderBackground(graphics, mouseX, mouseY, delta);
-	}
-	//?}
-
 	@Override
 	public final void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		if (watchSharingAvailability && (sharingBlockedAtInit != com.wwaypoints.client.sharing.SharingAvailability.outdated()
