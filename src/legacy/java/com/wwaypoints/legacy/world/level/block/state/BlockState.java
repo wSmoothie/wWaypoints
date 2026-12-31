@@ -138,6 +138,8 @@ public final class BlockState {
 			int raw = block.getMetadataFromState(state);
 			return (raw & 8) != 0 ? -1 : raw & 7;
 		}
+		// its drop's colour is only known when picking it
+		if (block instanceof net.minecraft.block.CocoaBlock) return net.minecraft.item.DyeColor.BROWN.getMetadata();
 		if (block instanceof net.minecraft.block.Leaves2Block) return block.getDropItemMetadata(state) & 3;
 		return block.getDropItemMetadata(state);
 	}
@@ -191,11 +193,16 @@ public final class BlockState {
 		net.minecraft.block.Block block = state.getBlock();
 		block.updateShape(level.unwrap(), legacy);
 		Box outline = block.getOutlineShape(level.unwrap(), legacy);
+		// their collision boxes are lower than what the player sees
+		if (block instanceof net.minecraft.block.SnowLayerBlock || block instanceof net.minecraft.block.SoulSandBlock
+			|| block instanceof net.minecraft.block.CactusBlock) return local(outline, pos);
 		List<Box> boxes = collisionBoxes(level, legacy);
 		if (boxes.isEmpty() || outline == null) return local(outline, pos);
+		// the selection box leaves out the rod and the eye
+		boolean taller = block instanceof net.minecraft.block.BrewingStandBlock || block instanceof net.minecraft.block.EndPortalFrameBlock;
 		VoxelShape shape = Shapes.empty();
 		for (Box box : boxes) {
-			double top = Math.min(box.maxY, outline.maxY);
+			double top = taller ? box.maxY : Math.min(box.maxY, outline.maxY);
 			if (top <= box.minY) continue;
 			shape = Shapes.or(shape, local(new Box(box.minX, box.minY, box.minZ, box.maxX, top, box.maxZ), pos));
 		}
