@@ -155,6 +155,16 @@ class OffsetEditBox extends com.wwaypoints.client.compat.CompatEditBox implement
 		return super.mouseClicked(event, doubleClick);
 	}
 
+	/** Clicks map to the text origin above; without the same shift, the slightest drag selected letters further right. */
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dragX, double dragY) {
+		if (event != null && this.glassyChrome && this.compactChrome) {
+			event = new net.minecraft.client.input.MouseButtonEvent(
+				Math.max(getX(), event.x() - chromePadLeft), event.y(), event.buttonInfo());
+		}
+		return super.mouseDragged(event, dragX, dragY);
+	}
+
 	private boolean overClearButton(double mouseX, double mouseY) {
 		int cx = clearButtonX();
 		int cy = clearButtonY();

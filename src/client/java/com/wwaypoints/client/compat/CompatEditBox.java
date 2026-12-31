@@ -49,8 +49,20 @@ public class CompatEditBox extends EditBox {
 		//return super.mouseClicked(event.x(), event.y(), event.button());
 	}
 
+	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		if (event == null) return false;
+		//? if >=1.21.9 {
+		return super.mouseDragged(event, dragX, dragY);
+		//?} else
+		//return super.mouseDragged(event.x(), event.y(), event.button(), dragX, dragY);
+	}
+
 	//? if <1.21.9 {
-	/*@Override public boolean mouseClicked(double x, double y, int button) {
+	/*@Override public boolean mouseDragged(double x, double y, int button, double dragX, double dragY) {
+		return mouseDragged(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)), dragX, dragY);
+	}
+
+	@Override public boolean mouseClicked(double x, double y, int button) {
 		return mouseClicked(new MouseButtonEvent(x, y, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button)),
 			Boolean.TRUE.equals(InputCompat.legacyDoubleClick()));
 	}
