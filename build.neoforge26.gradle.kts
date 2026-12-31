@@ -9,6 +9,7 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/version-parity.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 apply(from = rootProject.file("gradle/shared-jar-references.gradle.kts"))
 
@@ -49,7 +50,7 @@ loom {
     }
 
     runConfigs.all {
-        runDirectory = rootProject.file("run/${sc.current.project}")
+        runDirectory = rootProject.file(providers.gradleProperty("wwaypointsParityRun").getOrElse("run/${sc.current.project}"))
 		project.findProperty("wwaypoints.quickPlayWorld")?.toString()?.takeIf { it.isNotBlank() }?.let {
 			programArgs("--quickPlaySingleplayer", it)
 		}

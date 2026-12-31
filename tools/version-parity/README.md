@@ -14,8 +14,9 @@ on a local vanilla server. After every step it records the open window's widgets
 Starting a server means accepting the [Minecraft EULA](https://aka.ms/MinecraftEULA). Run it where nobody is using the
 screen: under `xvfb-run` on Linux, or on a private desktop on Windows.
 
-An unexpected difference fails the comparison. Fix it, or add it to `expected.json` with the reason. Pictures never fail
-it, because Minecraft's own font, items and lighting change between versions, so look through them after visual changes.
+An unexpected difference fails the comparison. Fix it, or add it to `expected.json` with the reason. A window much blurrier
+than in 1.21.11 fails too, if Pillow is installed. Other picture differences never do, because Minecraft's own font, items
+and lighting change between versions, so look through them after visual changes.
 
 The script calls the open window directly. It doesn't press real keys, share between two accounts or judge how something
 feels. Released jars never contain it: the code in `src/parity` is only built with `-PwwaypointsParity=true`.

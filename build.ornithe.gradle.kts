@@ -33,7 +33,7 @@ val requiredJava = JavaVersion.VERSION_21
 loom {
 
     runConfigs.all {
-        runDirectory = rootProject.file("run/${sc.current.project}")
+        runDirectory = rootProject.file(providers.gradleProperty("wwaypointsParityRun").getOrElse("run/${sc.current.project}"))
         // -Pwwaypoints.devWorld=<name> opens that flat creative world from the title screen (1.8.9 has no quick play)
         providers.gradleProperty("wwaypoints.devWorld").orNull?.let { vmArg("-Dwwaypoints.devWorld=$it") }
         providers.gradleProperty("wwaypoints.devSeed").orNull?.let { vmArg("-Dwwaypoints.devSeed=$it") }
@@ -88,6 +88,7 @@ tasks.processResources {
         }
     }
 }
+apply(from = rootProject.file("gradle/version-parity.gradle.kts"))
 tasks.named("compileJava") { dependsOn("stonecutterGenerateClient") }
 tasks.named("processResources") { dependsOn("stonecutterGenerateClient") }
 tasks.named("compileClientJava") { enabled = false }

@@ -9,6 +9,7 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/version-parity.gradle.kts"))
 apply(from = rootProject.file("gradle/forge-bootstrap.gradle.kts"))
 
 // NeoForge 1.20.1 retains Forge's native packages and dependency mod ID.
@@ -54,7 +55,7 @@ loom {
         accessWidenerPath = rootProject.file("src/main/resources/wwaypoints.accesswidener")
     }
     runConfigs.all {
-        runDirectory = rootProject.file("run/${sc.current.project}")
+        runDirectory = rootProject.file(providers.gradleProperty("wwaypointsParityRun").getOrElse("run/${sc.current.project}"))
     }
 }
 

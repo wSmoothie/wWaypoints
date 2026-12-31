@@ -11,6 +11,7 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/version-parity.gradle.kts"))
 apply(from = rootProject.file("gradle/compatibility-cohorts.gradle.kts"))
 apply(from = rootProject.file("gradle/shared-jar-references.gradle.kts"))
 apply(from = rootProject.file("gradle/shared-loader-metadata.gradle.kts"))
@@ -83,7 +84,7 @@ loom {
         preferGradleTask = true
         generateRunConfig = true
         runDirectory = requestedRunDirectory?.let(rootProject::file)
-            ?: rootProject.file("run/${sc.current.project}")
+            ?: rootProject.file(providers.gradleProperty("wwaypointsParityRun").getOrElse("run/${sc.current.project}"))
         if (name == "client" && authenticatedDevClient) {
             vmArg("-Ddevauth.enabled=true")
             vmArg("-Ddevauth.account=main")

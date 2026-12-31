@@ -12,6 +12,7 @@ apply(from = rootProject.file("build.mixin-resources.gradle.kts"))
 apply(from = rootProject.file("gradle/resource-pack-metadata.gradle.kts"))
 apply(from = rootProject.file("gradle/development-tools.gradle.kts"))
 apply(from = rootProject.file("gradle/native-render-test.gradle.kts"))
+apply(from = rootProject.file("gradle/version-parity.gradle.kts"))
 
 version = "${property("mod.version")}+mc${sc.current.version}"
 group = property("mod.group") as String
@@ -33,7 +34,7 @@ val forgeMinecraft = extensions.getByType<MinecraftExtensionForProject>()
 val forgeGradle = extensions.getByType<ForgeGradleExtension>()
 forgeMinecraft.mappings("official", sc.current.version)
 forgeMinecraft.runs.register("client") {
-    workingDir.set(rootProject.layout.projectDirectory.dir("run/${sc.current.project}"))
+    workingDir.set(rootProject.layout.projectDirectory.dir(providers.gradleProperty("wwaypointsParityRun").getOrElse("run/${sc.current.project}")))
     args("--mixin", "wwaypoints.client.mixins.json")
 }
 

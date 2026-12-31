@@ -53,3 +53,5 @@ com/wwaypoints/client/mixin/GuiMouseAccessor.java
 com/wwaypoints/client/mixin/MinecraftNativeScreenRouteMixin.java
 com/wwaypoints/client/compat/LegacyLateGui.java
 com/wwaypoints/client/mixin/MinecraftLateGuiMixin.java
+# Keeps Minecraft's own clipping in other mods' menus before 1.21.4; 1.8.9 clips through its own GuiGraphics
+com/wwaypoints/client/compat/PoseScissorScreens.java
