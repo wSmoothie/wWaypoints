@@ -15,7 +15,7 @@ public interface HudRenderCallback {
 	/** Fires the event and hands the drawing state back as it was. */
 	static void draw(float tickDelta) {
 		String before = com.wwaypoints.legacy.LegacyDevHooks.glState();
-		GuiGraphics graphics = new GuiGraphics(net.minecraft.client.Minecraft.getInstance());
+		GuiGraphics graphics = new GuiGraphics(net.minecraft.client.Minecraft.getInstance(), true);
 		try {
 			EVENT.fire(graphics, tickDelta);
 		} finally {

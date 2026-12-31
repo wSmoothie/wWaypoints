@@ -114,6 +114,8 @@ public final class BackupKeybindings {
                 result.put(name, key);
                 return;
             }
+            // the number means a different key there; that binding stays as it is
+            if (key.startsWith("scancode.")) return;
             try {
                 String bare = key.replaceFirst(":(SHIFT|CONTROL|ALT|NONE)$", "");
                 result.put(name, String.valueOf(com.wwaypoints.legacy.input.KeyMapping.toBindingCode(

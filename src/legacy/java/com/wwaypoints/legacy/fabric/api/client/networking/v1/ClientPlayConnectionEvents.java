@@ -29,11 +29,7 @@ public final class ClientPlayConnectionEvents {
 		ClientPacketListener connection = client.getConnection();
 		Object handler = connection == null ? null : connection.unwrap();
 		if (handler == current) return;
-		if (current != null) {
-			for (Disconnect listener : DISCONNECTS) listener.onPlayDisconnect(null, client);
-			ItemOpacity.close();
-			LegacyDeathTracker.reset();
-		}
+		if (current != null) leave(client);
 		current = handler;
 		if (handler != null) {
 			ClientPlayNetworking.sendRegistrations(connection);
@@ -41,12 +37,22 @@ public final class ClientPlayConnectionEvents {
 		}
 	}
 
-	/** Fires JOIN right away for a repeated login, before the new server's own packets; the first is left to {@link #check}. */
+	private static void leave(Minecraft client) {
+		for (Disconnect listener : DISCONNECTS) listener.onPlayDisconnect(null, client);
+		ItemOpacity.close();
+		LegacyDeathTracker.reset();
+	}
+
+	/**
+	 * A repeated login is another server behind the same connection: leaves the old one, which keeps unsent edits, and
+	 * joins before the new server's own packets. The first login is left to {@link #check}.
+	 */
 	public static void loggedIn(Object handler, Minecraft client) {
 		if (handler != current) return;
 		client.sync();
 		ClientPacketListener connection = client.getConnection();
 		if (connection == null) return;
+		leave(client);
 		ClientPlayNetworking.sendRegistrations(connection);
 		for (Join listener : JOINS) listener.onPlayReady(connection, null, client);
 	}

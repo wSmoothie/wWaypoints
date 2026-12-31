@@ -45,6 +45,7 @@ class InputConstantsNamesTest {
 			assertEquals(key, InputConstants.getKey(key.getName()));
 		}
 		assertEquals("F13", KeyMapping.fromBindingCode(100).getDisplayName().getString());
+		assertEquals("\u00C9", KeyMapping.fromBindingCode(256 + '\u00E9').getDisplayName().getString());
 	}
 
 	private static String label(int key) {

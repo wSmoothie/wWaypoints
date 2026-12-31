@@ -147,6 +147,8 @@ public final class InputConstants {
 				});
 			}
 			if (type == Type.SCANCODE) {
+				// 1.8.9 stores a key LWJGL has no code for as the character it types, plus 256
+				if (value >= 256) return Component.literal(String.valueOf((char) (value - 256)).toUpperCase(Locale.ROOT));
 				String known = org.lwjgl.input.Keyboard.getKeyName(value);
 				return Component.literal(known != null ? known : "Key " + value);
 			}
