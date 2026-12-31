@@ -350,5 +350,6 @@ public final class GuiGraphics {
 		pose.restore();
 		GlStateManager.color4f(1.0F, 1.0F, 1.0F, 1.0F);
 		if (blendOnStart) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
+		if (depthOnStart) GlStateManager.enableDepthTest(); else GlStateManager.disableDepthTest();
 	}
 }

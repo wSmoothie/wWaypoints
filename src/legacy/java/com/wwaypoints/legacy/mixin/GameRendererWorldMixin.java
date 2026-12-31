@@ -34,6 +34,16 @@ public abstract class GameRendererWorldMixin {
 		}
 	}
 
+	/** F1 stops 1.8.9 from drawing any HUD, while newer versions still draw waypoint labels. */
+	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE_STRING",
+		target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=gui", shift = At.Shift.AFTER))
+	private void wwaypoints$labelsWithHiddenHud(float tickDelta, long startTime, CallbackInfo ci) {
+		var minecraft = net.minecraft.client.Minecraft.getInstance();
+		if (!minecraft.options.hideGui || minecraft.screen != null) return;
+		((GameRenderer) (Object) this).setupGuiState();
+		com.wwaypoints.legacy.fabric.api.client.rendering.v1.HudRenderCallback.draw(tickDelta);
+	}
+
 	@Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
 	private void wwaypoints$blockOutline(CallbackInfoReturnable<Boolean> cir) {
 		// no context: the shared listener only answers yes or no, and this runs every frame
