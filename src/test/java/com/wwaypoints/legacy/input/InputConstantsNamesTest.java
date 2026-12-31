@@ -36,6 +36,17 @@ class InputConstantsNamesTest {
 		assertEquals("Not Bound", InputConstants.UNKNOWN.getDisplayName().getString());
 	}
 
+	@Test
+	void keysWithoutAGlfwNumberStayBound() {
+		// 86 is the extra key left of Z on European keyboards, 100 is F13
+		for (int code : new int[] {86, 100}) {
+			InputConstants.Key key = KeyMapping.fromBindingCode(code);
+			assertEquals(code, KeyMapping.toBindingCode(key));
+			assertEquals(key, InputConstants.getKey(key.getName()));
+		}
+		assertEquals("F13", KeyMapping.fromBindingCode(100).getDisplayName().getString());
+	}
+
 	private static String label(int key) {
 		return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString();
 	}

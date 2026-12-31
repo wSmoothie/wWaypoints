@@ -20,6 +20,7 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	public static final int FORWARDS = 1;
 	public static final int DEFAULT_TEXT_COLOR = 0xE0E0E0;
 	private static final int CURSOR_BLINK_MS = 300;
+	private static final long DOUBLE_CLICK_MS = 250L;
 
 	private final Font font;
 	private String value = "";
@@ -37,6 +38,7 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	private Consumer<String> responder;
 	private Predicate<String> filter = Objects::nonNull;
 	private long focusedTime = System.currentTimeMillis();
+	private long lastClickTime;
 
 	public EditBox(Font font, int x, int y, int width, int height, Component message) {
 		this(font, x, y, width, height, null, message);
@@ -131,7 +133,8 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 		String next = new StringBuilder(value).delete(start, end).toString();
 		if (!filter.test(next)) return;
 		value = next;
-		moveCursorTo(start);
+		// Shift may still be held after a capital letter; deleting never selects
+		moveCursorTo(start, false);
 	}
 
 	public int getWordPosition(int count) {
@@ -163,13 +166,18 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	}
 
 	public void moveCursorTo(int position) {
+		moveCursorTo(position, Screen.hasShiftDown());
+	}
+
+	private void moveCursorTo(int position, boolean select) {
 		setCursorPosition(position);
-		if (!Screen.hasShiftDown()) setHighlightPos(cursorPos);
+		if (!select) setHighlightPos(cursorPos);
 		onValueChange(value);
 	}
 
 	public void setCursorPosition(int position) {
 		cursorPos = Math.max(0, Math.min(value.length(), position));
+		scrollTo(cursorPos);
 	}
 
 	public int getCursorPosition() {
@@ -188,20 +196,22 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	public boolean keyPressed(int key, int scancode, int modifiers) {
 		if (!canConsumeInput()) return false;
 		boolean control = Screen.hasControlDown();
-		if (control && key == GLFW.GLFW_KEY_A) {
+		// Windows reports AltGr as Ctrl+Alt, and AltGr with these keys types letters on many keyboards
+		boolean shortcut = control && !Screen.hasShiftDown() && !Screen.hasAltDown();
+		if (shortcut && key == GLFW.GLFW_KEY_A) {
 			moveCursorToEnd();
 			setHighlightPos(0);
 			return true;
 		}
-		if (control && key == GLFW.GLFW_KEY_C) {
+		if (shortcut && key == GLFW.GLFW_KEY_C) {
 			net.minecraft.client.gui.screen.Screen.setClipboard(getHighlighted());
 			return true;
 		}
-		if (control && key == GLFW.GLFW_KEY_V) {
+		if (shortcut && key == GLFW.GLFW_KEY_V) {
 			if (editable) insertText(net.minecraft.client.gui.screen.Screen.getClipboard());
 			return true;
 		}
-		if (control && key == GLFW.GLFW_KEY_X) {
+		if (shortcut && key == GLFW.GLFW_KEY_X) {
 			net.minecraft.client.gui.screen.Screen.setClipboard(getHighlighted());
 			if (editable) insertText("");
 			return true;
@@ -251,10 +261,28 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 
 	@Override
 	public void onClick(double mouseX, double mouseY) {
+		int position = positionAt(mouseX);
+		long now = System.currentTimeMillis();
+		boolean doubleClick = now - lastClickTime < DOUBLE_CLICK_MS;
+		lastClickTime = doubleClick ? 0L : now;
+		if (doubleClick) {
+			moveCursorTo(getWordPosition(-1, position), false);
+			moveCursorTo(getWordPosition(1, position), true);
+		} else {
+			moveCursorTo(position);
+		}
+	}
+
+	@Override
+	protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
+		moveCursorTo(positionAt(mouseX), true);
+	}
+
+	private int positionAt(double mouseX) {
 		int offset = (int) Math.floor(mouseX) - getX();
 		if (bordered) offset -= 4;
 		String shown = font.plainSubstrByWidth(value.substring(displayPos), getInnerWidth());
-		moveCursorTo(font.plainSubstrByWidth(shown, offset).length() + displayPos);
+		return font.plainSubstrByWidth(shown, Math.max(0, offset)).length() + displayPos;
 	}
 
 	@Override
@@ -331,6 +359,8 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 		maxLength = length;
 		if (value.length() > length) {
 			value = value.substring(0, length);
+			setCursorPosition(cursorPos);
+			setHighlightPos(highlightPos);
 			onValueChange(value);
 		}
 	}
@@ -376,21 +406,25 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 		return bordered ? width - 8 : width;
 	}
 
-	/** Moves the selection end, scrolling so the cursor stays visible. */
+	/** Moves the selection end, scrolling so it stays visible. */
 	public void setHighlightPos(int position) {
+		highlightPos = Math.max(0, Math.min(value.length(), position));
+		scrollTo(highlightPos);
+	}
+
+	private void scrollTo(int position) {
 		int length = value.length();
-		highlightPos = Math.max(0, Math.min(length, position));
 		if (displayPos > length) displayPos = length;
 		// like Mojang's, a box without a font (as in unit tests) keeps the selection but skips scrolling
 		if (font == null) return;
 		int inner = getInnerWidth();
 		String shown = font.plainSubstrByWidth(value.substring(displayPos), inner);
 		int end = shown.length() + displayPos;
-		if (highlightPos == displayPos) displayPos -= font.plainSubstrByWidth(value, inner, true).length();
-		if (highlightPos > end) {
-			displayPos += highlightPos - end;
-		} else if (highlightPos <= displayPos) {
-			displayPos -= displayPos - highlightPos;
+		if (position == displayPos) displayPos -= font.plainSubstrByWidth(value, inner, true).length();
+		if (position > end) {
+			displayPos += position - end;
+		} else if (position <= displayPos) {
+			displayPos = position;
 		}
 		displayPos = Math.max(0, Math.min(displayPos, length));
 	}

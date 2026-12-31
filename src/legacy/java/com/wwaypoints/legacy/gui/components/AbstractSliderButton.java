@@ -53,7 +53,7 @@ public abstract class AbstractSliderButton extends AbstractWidget {
 	@Override
 	public void setFocused(boolean focused) {
 		super.setFocused(focused);
-		if (!focused) canChangeValue = false;
+		canChangeValue = focused;
 	}
 
 	@Override

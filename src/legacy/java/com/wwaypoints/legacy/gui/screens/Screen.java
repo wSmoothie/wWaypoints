@@ -197,8 +197,10 @@ public abstract class Screen implements com.wwaypoints.legacy.gui.components.eve
 
 	@Override
 	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		// The widget being dragged gets the release wherever the mouse is, like Mojang's
+		if (button != 0 || !dragging) return false;
 		setDragging(false);
-		return getChildAt(mouseX, mouseY).filter(child -> child.mouseReleased(mouseX, mouseY, button)).isPresent();
+		return focused != null && focused.mouseReleased(mouseX, mouseY, button);
 	}
 
 	@Override

@@ -56,6 +56,7 @@ public final class InputConstants {
 			};
 			return Type.MOUSE.getOrCreate(button);
 		}
+		if (name.startsWith("scancode.")) return Type.SCANCODE.getOrCreate(Integer.parseInt(name.substring("scancode.".length())));
 		throw new IllegalArgumentException("Unknown key name: " + name);
 	}
 
@@ -144,6 +145,10 @@ public final class InputConstants {
 					case 2 -> "Middle Button";
 					default -> "Button " + (value + 1);
 				});
+			}
+			if (type == Type.SCANCODE) {
+				String known = org.lwjgl.input.Keyboard.getKeyName(value);
+				return Component.literal(known != null ? known : "Key " + value);
 			}
 			if (type == Type.KEYSYM) {
 				// GLFW numbers keys by the character they type on a US layout

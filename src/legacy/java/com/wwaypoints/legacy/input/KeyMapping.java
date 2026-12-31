@@ -56,12 +56,12 @@ public class KeyMapping implements Comparable<KeyMapping> {
 		}
 	}
 
-	/** The 1.8.9 binding code for a Mojang-style key (0 when 1.8.9 has no such key). */
+	/** The 1.8.9 binding code for a Mojang-style key (0 when 1.8.9 has no such key). Scancodes are LWJGL codes GLFW has no key for. */
 	public static int toBindingCode(InputConstants.Key key) {
 		return switch (key.getType()) {
 			case MOUSE -> KeyCodes.mouseToBinding(key.getValue());
 			case KEYSYM -> KeyCodes.toLwjgl(key.getValue());
-			case SCANCODE -> 0;
+			case SCANCODE -> key.getValue();
 		};
 	}
 
@@ -69,7 +69,7 @@ public class KeyMapping implements Comparable<KeyMapping> {
 	public static InputConstants.Key fromBindingCode(int code) {
 		if (code == 0) return InputConstants.UNKNOWN;
 		if (KeyCodes.isMouseBinding(code)) return InputConstants.Type.MOUSE.getOrCreate(KeyCodes.bindingToMouse(code));
-		return InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(code));
+		return InputConstants.getKey(KeyCodes.toGlfw(code), code);
 	}
 
 	public String getName() {
@@ -119,8 +119,7 @@ public class KeyMapping implements Comparable<KeyMapping> {
 	}
 
 	public boolean matches(int glfwKey, int scancode) {
-		InputConstants.Key key = getKey();
-		return key.getType() == InputConstants.Type.KEYSYM && key.getValue() == glfwKey;
+		return getKey().equals(InputConstants.getKey(glfwKey, scancode));
 	}
 
 	public boolean matchesMouse(int button) {

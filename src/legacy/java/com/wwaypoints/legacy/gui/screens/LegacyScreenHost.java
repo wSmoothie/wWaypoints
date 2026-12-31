@@ -95,13 +95,18 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 			}
 		}
 		int wheel = Mouse.getEventDWheel();
-		if (wheel != 0) screen.mouseScrolled(x, y, Math.signum(wheel));
+		if (wheel != 0) screen.mouseScrolled(x, y, notches(wheel));
 		if (!Double.isNaN(lastMouseX) && (x != lastMouseX || y != lastMouseY)) {
 			screen.mouseMoved(x, y);
 			if (heldButton >= 0) screen.mouseDragged(x, y, heldButton, x - lastMouseX, y - lastMouseY);
 		}
 		lastMouseX = x;
 		lastMouseY = y;
+	}
+
+	/** LWJGL counts 120 per wheel notch, and touchpads send a few at a time; some replacements count whole notches. */
+	private static double notches(int wheel) {
+		return net.minecraft.client.Minecraft.IS_MAC || Math.abs(wheel) == 1 ? Math.signum(wheel) : wheel / 120.0;
 	}
 
 	// ---- keyboard ----
@@ -115,7 +120,10 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 		if (Keyboard.getEventKeyState()) {
 			boolean handled = lwjglKey != 0 && screen.keyPressed(glfwKey, lwjglKey, modifiers);
 			if (!handled && character >= ' ' && character != 127) screen.charTyped(character, modifiers);
-		} else if (lwjglKey != 0) {
+		} else if (lwjglKey == 0) {
+			// Alt codes, the emoji panel and input methods send characters without a key press
+			if (character >= ' ' && character != 127) screen.charTyped(character, 0);
+		} else {
 			screen.keyReleased(glfwKey, lwjglKey, modifiers);
 		}
 		minecraft.handleGuiKeyBindings();
