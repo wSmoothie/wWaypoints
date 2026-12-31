@@ -11,11 +11,11 @@ import org.lwjgl.opengl.GL11;
  * have them in the pixel font. {@code legacy_symbols.png} holds one 9x8 cell per entry of {@link #SYMBOLS}.
  */
 final class SymbolGlyphs {
-	static final String SYMBOLS = "\u2190\u2192\u2026\u2013\u2014\u2022\u25B6\u00B7\u00D7\u00B0";
+	static final String SYMBOLS = "\u2190\u2192\u2026\u2013\u2014\u2022\u25B6\u00B7\u00D7\u00B0\u2620";
 	/** Below this every character is plain text, which most strings are. */
 	private static final char FIRST = '\u00B0';
 	/** The widths newer versions give them. */
-	private static final int[] ADVANCES = {8, 8, 8, 7, 9, 3, 7, 2, 6, 5};
+	private static final int[] ADVANCES = {8, 8, 8, 7, 9, 3, 7, 2, 6, 5, 8};
 	private static final int CELL = 9;
 	private static final int SHEET = 128;
 	private static final Identifier TEXTURE = new Identifier("wwaypoints", "textures/gui/legacy_symbols.png");

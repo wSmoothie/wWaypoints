@@ -45,6 +45,15 @@ public final class LegacyScreenHost extends net.minecraft.client.gui.screen.Scre
 		screen.added();
 	}
 
+	/** Lets a popup resize the menu behind it too; opening again would only lay out the popup. */
+	@Override
+	public void resize(net.minecraft.client.Minecraft minecraft, int width, int height) {
+		resize(width, height);
+		Minecraft shared = Minecraft.getInstance();
+		shared.sync();
+		screen.resize(shared, width, height);
+	}
+
 	@Override
 	public void removed() {
 		Keyboard.enableRepeatEvents(false);

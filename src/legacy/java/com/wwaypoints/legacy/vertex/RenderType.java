@@ -40,6 +40,10 @@ public final class RenderType {
 		return glMode;
 	}
 
+	boolean isDepthTested() {
+		return depthTest;
+	}
+
 	boolean isLines() {
 		return glMode == GL11.GL_LINES;
 	}

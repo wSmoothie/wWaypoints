@@ -89,9 +89,11 @@ public interface MultiBufferSource {
 			Tesselator tesselator = Tesselator.getInstance();
 			net.minecraft.client.render.vertex.BufferBuilder buffer = tesselator.getBuffer();
 			buffer.begin(type.glMode(), DefaultVertexFormat.POSITION_COLOR);
+			// Mojang draws lines slightly closer to the camera, so far edges don't flicker against their block
+			double scale = type.isLines() && type.isDepthTested() ? 1.0 - 1.0 / 4096.0 : 1.0;
 			for (int i = 0; i < count; i++) {
 				int c = colors[i];
-				buffer.vertex(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+				buffer.vertex(positions[i * 3] * scale, positions[i * 3 + 1] * scale, positions[i * 3 + 2] * scale)
 					.color((c >>> 24) & 0xFF, (c >>> 16) & 0xFF, (c >>> 8) & 0xFF, c & 0xFF).nextVertex();
 			}
 			tesselator.end();

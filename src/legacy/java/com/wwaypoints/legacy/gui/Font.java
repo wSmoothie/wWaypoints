@@ -67,7 +67,8 @@ public final class Font {
 					int room = Math.max(0, maxWidth - lineWidth[0]);
 					String trimmed = trim(codes + piece, room, false);
 					String fits = trimmed.length() > codes.length() ? trimmed.substring(codes.length()) : "";
-					if (fits.length() < piece.length()) {
+					// a line may end right before a space
+					if (fits.length() < piece.length() && (fits.isEmpty() || piece.charAt(fits.length()) != ' ')) {
 						int space = fits.lastIndexOf(' ');
 						if (space > 0) fits = fits.substring(0, space + 1);
 						else if (lineWidth[0] > 0) fits = "";
@@ -114,7 +115,7 @@ public final class Font {
 
 	/** Draws and returns the x after the text, like Mojang's. */
 	int draw(String text, float x, float y, int argb, boolean shadow) {
-		if (text == null || text.isEmpty()) return (int) x;
+		if (text == null || text.isEmpty() || invisible(argb)) return (int) x;
 		boolean translucent = beginTranslucent(argb);
 		try {
 			return drawPieces(text, x, y, opaque(argb), shadow);
@@ -124,6 +125,7 @@ public final class Font {
 	}
 
 	int draw(FormattedCharSequence text, float x, float y, int argb, boolean shadow) {
+		if (invisible(argb)) return (int) x;
 		float[] cursor = {x};
 		boolean translucent = beginTranslucent(argb);
 		try {
@@ -205,7 +207,11 @@ public final class Font {
 		return true;
 	}
 
-	/** Like the older Mojang font, alpha 0-3 means "no alpha given" and draws opaque; callers skip invisible text. */
+	/** 1.8.9 draws nearly invisible text solid, which would flash at the start of a fade; newer versions draw nothing. */
+	private static boolean invisible(int argb) {
+		return (argb & 0xFC000000) == 0;
+	}
+
 	private static int opaque(int argb) {
 		return (argb & 0xFC000000) == 0 ? argb | 0xFF000000 : argb;
 	}

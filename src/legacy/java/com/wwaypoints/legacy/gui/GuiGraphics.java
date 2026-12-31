@@ -26,6 +26,7 @@ public final class GuiGraphics {
 	private final Minecraft minecraft;
 	// 1.8.9 draws through shared fixed-function state; finish() hands it back as found, like Mojang's GuiGraphics
 	private final boolean blendOnStart;
+	private final boolean depthOnStart;
 	private final Window window;
 	private final PoseStack pose = new PoseStack(true);
 	private final Deque<int[]> scissors = new ArrayDeque<>();
@@ -50,6 +51,9 @@ public final class GuiGraphics {
 		this.minecraft = minecraft;
 		this.window = com.wwaypoints.legacy.client.Minecraft.getInstance().getWindow();
 		this.blendOnStart = GL11.glIsEnabled(GL11.GL_BLEND);
+		// Later drawing covers earlier drawing, as in newer versions; only items need depth, for their own faces
+		this.depthOnStart = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+		GlStateManager.disableDepthTest();
 	}
 
 	public PoseStack pose() {
@@ -226,9 +230,13 @@ public final class GuiGraphics {
 		if (stack == null || stack.isEmpty()) return;
 		net.minecraft.client.render.platform.Lighting.turnOnGui();
 		GlStateManager.enableRescaleNormal();
+		GlStateManager.enableDepthTest();
 		minecraft.getItemRenderer().renderGuiItem(stack.unwrap(), x, y);
+		GlStateManager.disableDepthTest();
 		GlStateManager.disableRescaleNormal();
 		net.minecraft.client.render.platform.Lighting.turnOff();
+		// An icon on a nearer label must not mix with one behind it; menus never overlap icons
+		if (minecraft.screen == null) GlStateManager.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT);
 	}
 
 	public void renderFakeItem(ItemStack stack, int x, int y) {
