@@ -41,6 +41,16 @@ public final class ClientPlayConnectionEvents {
 		}
 	}
 
+	/** Fires JOIN right away for a repeated login, before the new server's own packets; the first is left to {@link #check}. */
+	public static void loggedIn(Object handler, Minecraft client) {
+		if (handler != current) return;
+		client.sync();
+		ClientPacketListener connection = client.getConnection();
+		if (connection == null) return;
+		ClientPlayNetworking.sendRegistrations(connection);
+		for (Join listener : JOINS) listener.onPlayReady(connection, null, client);
+	}
+
 	@FunctionalInterface
 	public interface Join {
 		void onPlayReady(ClientPacketListener handler, Object sender, Minecraft client);

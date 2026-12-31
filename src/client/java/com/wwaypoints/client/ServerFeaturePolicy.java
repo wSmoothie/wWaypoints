@@ -62,7 +62,7 @@ public final class ServerFeaturePolicy {
 
 	/**
 	 * Join: starts unrestricted, except for what this connection already sent. On 1.8.9 a server's packets can arrive
-	 * before the tick that sees the join. A repeated join on one connection is a proxy switching servers, so it clears; 1.8.9 only joins once per connection.
+	 * before the tick that sees the join. A repeated join on one connection is a proxy switching servers, so it clears.
 	 */
 	public static synchronized void onJoin() {
 		Object connection = connections.get();
