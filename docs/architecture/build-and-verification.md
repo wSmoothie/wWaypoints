@@ -87,6 +87,12 @@ cohort member; name all members in `-Pwwaypoints.targets`. CI runs it for `1.21.
 bare-name hooks, reflection and behavior, so a pass does not replace launching the shared jar.
 `cleanCohorts` removes collected output; `cleanVersionBuilds` keeps it but removes version builds.
 
+Publishing a GitHub release runs [modrinth.yml](../../.github/workflows/modrinth.yml), which uploads its jars to Modrinth
+with the release text as changelog; a pre-release becomes a beta. Attach every jar before publishing.
+[files.json](../../tools/modrinth/files.json) lists each jar's Minecraft versions, loaders and dependencies, so update it in
+the same change that adds, removes or splits a public artifact. A missing, unlisted or mismatched jar stops the run before
+any upload. Re-running a failed run skips files already on Modrinth. Starting the workflow by hand only checks a release.
+
 The opt-in [compact bundle packager](../../tools/universal-bundle/README.md)
 adds three experimental JARs: shared Fabric/Quilt, Forge, and NeoForge.
 `scripts/build-compact-bundles.ps1` discovers exact coverage from input metadata,

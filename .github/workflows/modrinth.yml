@@ -1,0 +1,44 @@
+name: modrinth
+# Publishing a GitHub release uploads its jars to Modrinth. Attach every jar before publishing.
+# Starting this by hand only checks a release and uploads nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release to check
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Keep both: a re-run keeps the original actor but can be started by someone else.
+    if: github.actor == 'wSmoothie' && github.triggering_actor == 'wSmoothie'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Holds MODRINTH_TOKEN and only accepts main and tags.
+    environment: modrinth
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools/modrinth
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,body,isPrerelease,isDraft > "$RUNNER_TEMP/release.json"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.jar' --dir "$RUNNER_TEMP/jars"
+      - name: Check, then upload
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          UPLOAD: ${{ github.event_name == 'release' && '--upload' || '' }}
+        run: python3 -u tools/modrinth/publish.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/jars" $UPLOAD
