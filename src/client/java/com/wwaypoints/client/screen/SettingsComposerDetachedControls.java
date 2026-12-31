@@ -28,7 +28,7 @@ final class SettingsComposerDetachedControls {
 		nameBox.withDefault(defaultWaypointName(specialStylistActive, specialKind));
 		nameBox.setMaxLength(64);
 		nameBox.setBordered(false);
-		nameBox.setHint(Component.literal("Waypoint"));
+		nameBox.setHint(CompatEditBox.hint("Waypoint"));
 		nameBox.setValue(waypointName.get());
 		nameBox.setCursorPosition(0);
 		nameBox.setHighlightPos(0);

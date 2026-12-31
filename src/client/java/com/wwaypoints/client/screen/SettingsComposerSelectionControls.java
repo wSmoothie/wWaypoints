@@ -92,7 +92,7 @@ final class SettingsComposerSelectionControls {
          : SettingsDefaults.CONFIG.labelTextDefaultName);
       defaultText.setMaxLength(64);
       defaultText.setBordered(false);
-      defaultText.setHint(Component.literal(detachedText ? "Waypoint" : "wWaypoint"));
+      defaultText.setHint(CompatEditBox.hint(detachedText ? "Waypoint" : "wWaypoint"));
       defaultText.setValue(detachedText ? screen.detachedWaypointName() : screen.composerDefaultTextFieldValue(cfg));
       defaultText.setCursorPosition(0);
       defaultText.setHighlightPos(0);

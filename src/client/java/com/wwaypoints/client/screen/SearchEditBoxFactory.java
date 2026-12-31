@@ -40,7 +40,7 @@ final class SearchEditBoxFactory {
 	}
 
 	static WaypointSearch forWaypointList(Font font, int x, int y, int width, int height, boolean compact) {
-		Component hint = Component.literal(compact ? "Search" : "Search...");
+		Component hint = CompatEditBox.hint(compact ? "Search" : "Search...");
 		return new WaypointSearch(font, x, y, width, height, hint, font.width(hint));
 	}
 

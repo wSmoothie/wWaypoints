@@ -184,7 +184,7 @@ final class PartySyncScreen extends ScaledModalScreen {
 			Component.literal("Minecraft username"), 0).withUiChrome().withCompactChrome();
 		inviteUsername.setBordered(false);
 		inviteUsername.setMaxLength(16);
-		inviteUsername.setHint(Component.literal("Enter Minecraft username…"));
+		inviteUsername.setHint(CompatEditBox.hint("Enter Minecraft username…"));
 		inviteUsername.setValue(inviteUsernameValue);
 		inviteUsername.setResponder(value -> {
 			inviteUsernameValue = value;

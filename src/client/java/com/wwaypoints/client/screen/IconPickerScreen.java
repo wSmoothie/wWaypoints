@@ -123,7 +123,7 @@ public final class IconPickerScreen extends com.wwaypoints.client.compat.CompatS
 		int zoomW = 58;
 		int zoomGap = 5;
 		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, panelW - pad * 2 - zoomW - zoomGap, btnH, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search items (Enter selects first match)..."));
+		searchBox.setHint(CompatEditBox.hint("Search items (Enter selects first match)..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
 			scrollRow = 0;

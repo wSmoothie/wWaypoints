@@ -110,7 +110,7 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 		int actionGap = 5;
 		int actionsW = openW + refreshW + zoomW + actionGap * 3;
 		searchBox = SearchEditBoxFactory.create(this.font, panelX + pad, searchY, Math.max(60, panelW - pad * 2 - actionsW), btnH, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search files (Enter selects first match)..."));
+		searchBox.setHint(CompatEditBox.hint("Search files (Enter selects first match)..."));
 		searchBox.setResponder(v -> {
 			applyFilter(v);
 			scrollRow = 0;

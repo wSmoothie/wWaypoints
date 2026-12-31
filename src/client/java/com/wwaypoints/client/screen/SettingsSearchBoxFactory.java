@@ -28,7 +28,7 @@ final class SettingsSearchBoxFactory {
 		}
 		searchBox.setMaxLength(80);
 		searchBox.setValue(query != null ? query : "");
-		var hint = Component.literal("Search...");
+		var hint = CompatEditBox.hint("Search...");
 		searchBox.setHint(hint);
 		searchBox.setTextColor(-1381654);
 		searchBox.setTextColorUneditable(-7364429);

@@ -82,7 +82,7 @@ final class SettingsSharingInvitePolicy {
         EditBox username = SearchEditBoxFactory.create(screen.screenFont(), x, y, width - 72, 24,
             Component.literal("Minecraft username"));
         usernameField = username;
-        username.setHint(Component.literal(policy.whitelist() ? "Username to allow" : "Username to block"));
+        username.setHint(CompatEditBox.hint(policy.whitelist() ? "Username to allow" : "Username to block"));
         username.setMaxLength(16);
         username.setValue(query);
         username.setResponder(value -> {

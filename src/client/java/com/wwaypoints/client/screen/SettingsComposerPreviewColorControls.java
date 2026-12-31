@@ -69,7 +69,7 @@ final class SettingsComposerPreviewColorControls {
          Component.literal("Preview Hex")
       );
       screen.composerSetRect(screen.composerPreviewColorHexRect, hexBox.getX(), hexBox.getY(), hexBox.getWidth(), hexBox.getHeight());
-      hexBox.setHint(Component.literal("#RRGGBB"));
+      hexBox.setHint(CompatEditBox.hint("#RRGGBB"));
       hexBox.setMaxLength(7);
       com.wwaypoints.client.compat.EditBoxCompat.setFilter(hexBox, HexColorText::isValidEdit);
       SettingsStylistPreviewColorController.setPreviewHexValue(screen, hexBox);

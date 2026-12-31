@@ -97,7 +97,7 @@ public final class HsvColorPickerScreen extends com.wwaypoints.client.compat.Com
 		hexBox.setMaxLength(64);
 		com.wwaypoints.client.compat.EditBoxCompat.setFilter(hexBox, HexColorText::isValidEdit);
 		hexBox.setValue(HexColorText.format(rgb));
-		hexBox.setHint(Component.literal("#RRGGBB"));
+		hexBox.setHint(CompatEditBox.hint("#RRGGBB"));
 		hexBox.setResponder(v -> {
 			if (updatingHex) {
 				return;

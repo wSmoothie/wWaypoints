@@ -103,7 +103,7 @@ final class SharingReceivePolicyScreen extends ScaledModalScreen {
 			int inputGap = 8;
 			search = addModalWidget(SearchEditBoxFactory.create(font, listX, inputY,
 				listWidth - addWidth - inputGap, layout.inputHeight(), Component.literal("Enter Minecraft username…")));
-			search.setHint(Component.literal("Enter Minecraft username…"));
+			search.setHint(CompatEditBox.hint("Enter Minecraft username…"));
 			search.setMaxLength(16);
 			search.setValue(query);
 			search.setResponder(value -> {

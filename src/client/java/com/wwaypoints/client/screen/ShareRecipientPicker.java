@@ -120,7 +120,7 @@ final class ShareRecipientPicker {
 		focusInput = false;
 		int addWidth = directUsernameSubmit != null ? 124 : 103;
 		search = SearchEditBoxFactory.create(font, x, y + 15, width - addWidth - 6, 24, Component.literal("Player username"));
-		search.setHint(Component.literal("Username or search…"));
+		search.setHint(CompatEditBox.hint("Username or search…"));
 		search.setValue(query);
 		search.setEditable(!busy);
 		search.setResponder(value -> {
