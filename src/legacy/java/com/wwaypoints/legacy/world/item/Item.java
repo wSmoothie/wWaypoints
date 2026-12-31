@@ -61,6 +61,14 @@ public class Item {
 		return meta == NO_VARIANT ? 0 : meta;
 	}
 
+	/** False for the few items 1.8.9 registers without a model, such as farmland; they draw as a purple and black block. */
+	public boolean hasPicture() {
+		net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getInstance();
+		if (item == null || game == null || game.getItemRenderer() == null) return true;
+		var models = game.getItemRenderer().getModelShaper();
+		return models.getModel(new net.minecraft.item.ItemStack(item, 1, legacyMeta())) != models.getManager().getMissingModel();
+	}
+
 	boolean isVariant() {
 		return meta != NO_VARIANT;
 	}

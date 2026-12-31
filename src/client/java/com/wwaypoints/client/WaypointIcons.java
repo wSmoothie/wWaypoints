@@ -70,6 +70,8 @@ public final class WaypointIcons {
 		if (item == null || item == Items.AIR) return false;
 		//? if >=26.2 {
 		/*return item.builtInRegistryHolder().areComponentsBound();
+		*///?} else if ornithe {
+		/*return item.hasPicture();
 		*///?} else {
 		return true;
 		//?}
