@@ -28,8 +28,11 @@ branch (`//? if !ornithe` / `elif ornithe`) instead of a stand-in; keep those na
 - **Camera.** `Camera.getPosition()` is the eye, like Mojang's. 1.8.9 draws the world
   relative to the feet, so the world render hook raises the GL origin by the eye height
   and fires before the hand pass (which resets the matrices).
+- **Drawing order.** `GuiGraphics` turns the depth test off, so later drawing covers earlier drawing; items turn it on for
+  themselves only. `SymbolGlyphs` draws the arrows, dashes and other symbols 1.8.9's pixel font lacks: add any new symbol
+  used in the mod's own text there and to `legacy_symbols.png`.
 - **Text.** 1.8.9 chat text converts to the shared `Component` and back run by run,
-  keeping colours, formats, click events and text tooltips; section-sign codes become styles.
+  keeping colours, formats, click events, every tooltip and shift-click text; section-sign codes become styles.
 - **Item opacity.** 1.8.9's item renderer forces opaque colours, so a faded item icon
   is drawn into a scratch framebuffer and composited at its alpha (`ItemOpacity`),
   like the newer versions' `LegacyItemAlphaRenderer`. Translucent text turns blending
@@ -59,6 +62,9 @@ branch (`//? if !ornithe` / `elif ornithe`) instead of a stand-in; keep those na
   server list entry, so `ConnectScreenMixin` notes the address and `getCurrentServer()` returns it.
   A left server's queued packets still run on the client thread; `ServerWaypointRuntime.isLate`
   spots those API calls by their missing connection.
+- **LAN worlds.** 1.8.9 never receives the seed, so a LAN world is known by its host and name, as from 26.4.
+- **Network switches.** A proxy logs in again on the same connection; `ClientLoginMixin` reports that as another join.
+- **HUD.** `HudRenderCallback` also fires when F1 hides the game's HUD, because newer versions keep the labels.
 - **Death location.** 1.8.9 servers don't send it; the client notes the death and
   publishes it on respawn, the order newer servers use.
 
@@ -73,7 +79,9 @@ through [build.mixin-resources.gradle.kts](../../build.mixin-resources.gradle.kt
 ## Not applicable on 1.8.9
 
 Extras (`ExtraFeatures.enabled` is always false; the page and its keys are not added), Realms, Hoplite (1.21 servers; its settings page is hidden), anvil text privacy (item names are
-plain strings) and Mod Menu.
+plain strings) and Mod Menu. Limits of 1.8.9 itself: two actions on one key run only one of them, arrow keys don't move
+between widgets, files can't be dropped on the window, and Teleport shows in Creative because servers don't send
+permission levels.
 
 ## Verification
 
@@ -89,5 +97,7 @@ plain strings) and Mod Menu.
   one-frame draw trace, the icon item a block gives, every item id as icons save it) so a
   script can exercise the client. It and `LegacyDevWorld` live in `com.wwaypoints.legacy.dev`, which the
   jar task leaves out; `LegacyDevHooks` loads them only in a dev run with that property.
+- `LegacySourceListTest` fails until a new shared class is listed as built or left out on 1.8.9.
+- [tools/version-parity](../../tools/version-parity/README.md) plays the same script here and in 1.21.11 and compares them.
 - A passing compile or test run does not establish runtime behavior; check the changed
   screens or rendering in the 1.8.9 client, as for any other node.

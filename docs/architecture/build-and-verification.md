@@ -196,6 +196,10 @@ are separate gates.
 Reaching the title screen does not verify world/HUD mixin execution, widget
 behavior, or multiplayer synchronization.
 
+[tools/version-parity](../../tools/version-parity/README.md) opens every window and repeats the same actions in real games,
+then compares widgets, saved waypoints, keybinds, commands and defaults with 1.21.11 Fabric. The `version parity` workflow
+compares 1.8.9 on every change, and every target when started with `all` or from a `parity/` branch.
+
 CI currently builds twenty-two targets: the six native boundaries `1.20.1-forge`,
 `1.20.1-neoforge`, `1.20.3-neoforge`, `1.20.4-neoforge`, `26.3-forge`, and
 `26.3-neoforge`, plus `1.8.9-ornithe`, `1.20.5-quilt`, `1.21.6-fabric`, `1.21.11-fabric`, `1.21.11-forge`, `26.2-forge`,
