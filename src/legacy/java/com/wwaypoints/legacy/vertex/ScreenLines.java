@@ -43,10 +43,11 @@ final class ScreenLines {
 		Tesselator tesselator = Tesselator.getInstance();
 		BufferBuilder buffer = tesselator.getBuffer();
 		buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_COLOR);
-		double[] corners = new double[12];
+		// Reused for every line: a big clump has thousands of them each frame
+		double[] start = new double[4], end = new double[4], seen = new double[4], corners = new double[12];
 		for (int i = 0; i + 1 < count; i += 2) {
-			double[] start = clip(view, projection, positions, i * 3);
-			double[] end = clip(view, projection, positions, i * 3 + 3);
+			clip(view, projection, positions, i * 3, seen, start);
+			clip(view, projection, positions, i * 3 + 3, seen, end);
 			if (!corners(start, end, halfWidth, halfHeight, corners)) continue;
 			int color = colors[i];
 			for (int corner = 0; corner < 12; corner += 3) {
@@ -103,15 +104,13 @@ final class ScreenLines {
 		out[at + 2] = z;
 	}
 
-	private static double[] clip(double[] view, double[] projection, double[] positions, int at) {
-		double[] seen = apply(view, positions[at], positions[at + 1], positions[at + 2], 1.0);
-		return apply(projection, seen[0] * TOWARDS_CAMERA, seen[1] * TOWARDS_CAMERA, seen[2] * TOWARDS_CAMERA, seen[3]);
+	private static void clip(double[] view, double[] projection, double[] positions, int at, double[] seen, double[] out) {
+		apply(view, positions[at], positions[at + 1], positions[at + 2], 1.0, seen);
+		apply(projection, seen[0] * TOWARDS_CAMERA, seen[1] * TOWARDS_CAMERA, seen[2] * TOWARDS_CAMERA, seen[3], out);
 	}
 
-	private static double[] apply(double[] matrix, double x, double y, double z, double w) {
-		double[] out = new double[4];
+	private static void apply(double[] matrix, double x, double y, double z, double w, double[] out) {
 		for (int row = 0; row < 4; row++) out[row] = matrix[row] * x + matrix[row + 4] * y + matrix[row + 8] * z + matrix[row + 12] * w;
-		return out;
 	}
 
 	private static double[] matrix(int name) {
