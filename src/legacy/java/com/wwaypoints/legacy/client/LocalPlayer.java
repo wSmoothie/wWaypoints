@@ -8,7 +8,7 @@ public final class LocalPlayer extends Player {
 
 	LocalPlayer(LocalClientPlayerEntity player) {
 		super(player);
-		this.connection = new ClientPacketListener(player.networkHandler, player);
+		this.connection = ClientPacketListener.of(player.networkHandler);
 	}
 
 	@Override

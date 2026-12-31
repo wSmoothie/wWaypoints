@@ -28,7 +28,7 @@ public final class LanWorldSession {
 			|| client.getSingleplayerServer() != null || client.getCurrentServer() == null) return;
 		var server = client.getCurrentServer();
 		if (WorldContextResolver.isRealmServer(server)) return;
-		//? if >=26.4 {
+		//? if >=26.4 || ornithe {
 		/*identity = LanWorldIdentity.withoutSeed(server.isLan(), server.name,
 			server.motd != null ? server.motd.getString() : null, server.ip);
 		*///?} else {

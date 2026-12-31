@@ -31,14 +31,7 @@ public class Level {
 	}
 
 	public com.wwaypoints.legacy.world.level.biome.BiomeManager getBiomeManager() {
-		long seed = world.getSeed();
-		if (seed == 0L && world.isClient) {
-			// 1.8.9 servers never send the seed (newer ones send its hash), so a joined world is told apart by its
-			// spawn point instead; it stays put unless an op moves it
-			net.minecraft.util.math.BlockPos spawn = world.getSpawnPoint();
-			if (spawn != null) seed = spawn.toLong() * 0x9E3779B97F4A7C15L + 0x1L;
-		}
-		return new com.wwaypoints.legacy.world.level.biome.BiomeManager(seed);
+		return new com.wwaypoints.legacy.world.level.biome.BiomeManager(world.getSeed());
 	}
 
 	public boolean isClientSide() {

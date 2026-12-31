@@ -106,9 +106,7 @@ public final class Minecraft {
 	/** Read live, not from the last sync: packet handlers run between syncs and must see the connection they came on. */
 	public ClientPacketListener getConnection() {
 		LocalClientPlayerEntity live = minecraft.player;
-		if (live == null) return null;
-		LocalPlayer cached = player;
-		return cached != null && cached.unwrap() == live ? cached.connection : new ClientPacketListener(live.networkHandler, live);
+		return live == null ? null : ClientPacketListener.of(live.networkHandler);
 	}
 
 	public User getUser() {

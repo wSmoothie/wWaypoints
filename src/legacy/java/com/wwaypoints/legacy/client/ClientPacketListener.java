@@ -11,11 +11,16 @@ import java.util.UUID;
 /** 1.8.9 stand-in for Mojang's {@code ClientPacketListener}: commands and the tab list. */
 public final class ClientPacketListener {
 	private final ClientPlayNetworkHandler handler;
-	private final LocalClientPlayerEntity player;
+	private static ClientPacketListener last;
 
-	ClientPacketListener(ClientPlayNetworkHandler handler, LocalClientPlayerEntity player) {
+	private ClientPacketListener(ClientPlayNetworkHandler handler) {
 		this.handler = handler;
-		this.player = player;
+	}
+
+	/** One per connection, like Mojang's, so code may compare them with {@code ==}; a respawn keeps the connection. */
+	static synchronized ClientPacketListener of(ClientPlayNetworkHandler handler) {
+		if (last == null || last.handler != handler) last = new ClientPacketListener(handler);
+		return last;
 	}
 
 	public Connection getConnection() {
@@ -39,24 +44,14 @@ public final class ClientPacketListener {
 		return handler;
 	}
 
-	/** One per connection, like Mojang's; a respawn makes a new player and wrapper but keeps the connection. */
-	@Override
-	public boolean equals(Object other) {
-		return other instanceof ClientPacketListener listener && listener.handler == handler;
-	}
-
-	@Override
-	public int hashCode() {
-		return System.identityHashCode(handler);
-	}
-
 	/** Sends a command, given without its slash, as 1.8.9 does: as a chat message starting with one. */
 	public void sendCommand(String command) {
-		player.sendChat("/" + command);
+		sendChat("/" + command);
 	}
 
 	public void sendChat(String message) {
-		player.sendChat(message);
+		LocalClientPlayerEntity player = net.minecraft.client.Minecraft.getInstance().player;
+		if (player != null) player.sendChat(message);
 	}
 
 	public Collection<PlayerInfo> getOnlinePlayers() {
