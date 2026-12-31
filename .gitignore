@@ -49,4 +49,4 @@ replay_*.log
 *.jfr
 
 # opt-in Python build tooling
-tools/universal-bundle/**/__pycache__/
+__pycache__/
