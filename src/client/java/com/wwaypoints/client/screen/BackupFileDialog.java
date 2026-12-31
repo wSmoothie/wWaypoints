@@ -99,7 +99,7 @@ final class BackupFileDialog {
 				if (parent != null) {
 					lastNativeDialogDir = parent;
 				}
-				return FileDialogPick.pickedFrom(picked, true);
+				return FileDialogPick.pickedFrom(picked, FileDialogPick.nativeAsks());
 			}
 			return FileDialogPick.canceled();
 		} catch (Throwable ignored) {

@@ -567,9 +567,10 @@ public final class CustomIconPickerScreen extends com.wwaypoints.client.compat.C
 
 		// Empty state
 		if (cells.isEmpty()) {
-			String msg = all.isEmpty()
-				? "Drag image files here, or click \"Open folder\"."
-				: "No matches.";
+			String add = "Drag image files here, or click \"Open folder\".";
+			//? if ornithe
+			//add = "Click \"Open folder\" to add images, then \"Refresh\".";
+			String msg = all.isEmpty() ? add : "No matches.";
 			guiGraphics.drawCenteredString(this.font, Component.literal(msg), gridX + gridW / 2, gridY + Math.max(8, gridH / 2 - 4), 0xFFAAB0B6);
 		}
 

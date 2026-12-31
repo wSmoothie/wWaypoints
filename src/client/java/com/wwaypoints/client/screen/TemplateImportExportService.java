@@ -182,7 +182,7 @@ final class TemplateImportExportService {
 			Path picked = Path.of(chosen);
 			Path parent = picked.toAbsolutePath().getParent();
 			if (parent != null) lastNativeDialogDir = parent;
-			return FileDialogPick.pickedFrom(picked, true);
+			return FileDialogPick.pickedFrom(picked, FileDialogPick.nativeAsks());
 		} catch (Throwable ignored) {
 			return FileDialogPick.failed();
 		}

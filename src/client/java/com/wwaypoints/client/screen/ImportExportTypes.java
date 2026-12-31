@@ -27,6 +27,14 @@ record FileDialogPick(FileDialogPickKind kind, Path path, boolean replaceConfirm
 		return os.startsWith("windows") || os.startsWith("mac");
 	}
 
+	/** The system's own dialog always asks; 1.8.9 has only Java's. */
+	static boolean nativeAsks() {
+		//? if ornithe {
+		/*return awtAsks(System.getProperty("os.name", ""));
+		*///?} else
+		return true;
+	}
+
 	static FileDialogPick canceled() {
 		return new FileDialogPick(FileDialogPickKind.CANCELED, null, false);
 	}
