@@ -26,6 +26,7 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	private String value = "";
 	private int maxLength = 32;
 	private boolean bordered = true;
+	private boolean centered;
 	private boolean canLoseFocus = true;
 	private boolean editable = true;
 	private int displayPos;
@@ -194,7 +195,7 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 
 	@Override
 	public boolean keyPressed(int key, int scancode, int modifiers) {
-		if (!canConsumeInput()) return false;
+		if (!isActive() || !isFocused()) return false;
 		boolean control = Screen.hasControlDown();
 		// Windows reports AltGr as Ctrl+Alt, and AltGr with these keys types letters on many keyboards
 		boolean shortcut = control && !Screen.hasShiftDown() && !Screen.hasAltDown();
@@ -279,8 +280,7 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 	}
 
 	private int positionAt(double mouseX) {
-		int offset = (int) Math.floor(mouseX) - getX();
-		if (bordered) offset -= 4;
+		int offset = (int) Math.floor(mouseX) - textX();
 		String shown = font.plainSubstrByWidth(value.substring(displayPos), getInnerWidth());
 		return font.plainSubstrByWidth(shown, Math.max(0, offset)).length() + displayPos;
 	}
@@ -308,22 +308,22 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 		if (!isVisible()) return;
 		if (bordered) {
 			int border = isFocused() ? -1 : 0xFFA0A0A0;
-			graphics.fill(getX() - 1, getY() - 1, getX() + width + 1, getY() + height + 1, border);
-			graphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFF000000);
+			graphics.renderOutline(getX(), getY(), width, height, border);
+			graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, 0xFF000000);
 		}
-		int color = editable ? textColor : textColorUneditable;
+		int color = (editable ? textColor : textColorUneditable) | 0xFF000000;
 		int cursor = cursorPos - displayPos;
-		int highlight = highlightPos - displayPos;
 		String shown = font.plainSubstrByWidth(value.substring(displayPos), getInnerWidth());
 		boolean cursorInView = cursor >= 0 && cursor <= shown.length();
 		boolean blink = isFocused() && (System.currentTimeMillis() - focusedTime) / CURSOR_BLINK_MS % 2 == 0 && cursorInView;
-		int textX = bordered ? getX() + 4 : getX();
+		int highlight = Math.max(0, Math.min(highlightPos - displayPos, shown.length()));
+		int textX = textX();
 		int textY = bordered ? getY() + (height - 8) / 2 : getY();
 		int x = textX;
-		if (highlight > shown.length()) highlight = shown.length();
 		if (!shown.isEmpty()) {
 			String beforeCursor = cursorInView ? shown.substring(0, cursor) : shown;
-			x = graphics.drawString(font, beforeCursor, textX, textY, color | 0xFF000000);
+			graphics.drawString(font, beforeCursor, textX, textY, color);
+			x += font.width(beforeCursor) + 1;
 		}
 		boolean cursorAtEnd = cursorPos < value.length() || value.length() >= maxLength;
 		int cursorX = x;
@@ -334,25 +334,36 @@ public class EditBox extends AbstractWidget implements com.wwaypoints.client.mix
 			x--;
 		}
 		if (!shown.isEmpty() && cursorInView && cursor < shown.length()) {
-			graphics.drawString(font, shown.substring(cursor), x, textY, color | 0xFF000000);
+			graphics.drawString(font, shown.substring(cursor), x, textY, color);
 		}
 		if (hint != null && shown.isEmpty() && !isFocused()) {
-			graphics.drawString(font, hint, x, textY, color | 0xFF000000);
+			graphics.drawString(font, hint, x, textY, color);
 		}
 		if (!cursorAtEnd && suggestion != null) {
 			graphics.drawString(font, suggestion, cursorX - 1, textY, 0xFF808080);
 		}
+		if (highlight != cursor) {
+			int right = getX() + width;
+			int highlightX = textX + font.width(shown.substring(0, highlight)) - 1;
+			graphics.textHighlight(Math.min(cursorX, right), textY - 1, Math.min(highlightX, right), textY + 1 + font.lineHeight);
+		}
 		if (blink) {
 			if (cursorAtEnd) {
-				graphics.fill(cursorX, textY - 1, cursorX + 1, textY + 1 + font.lineHeight, 0xFFD0D0D0);
+				graphics.fill(cursorX, textY - 1, cursorX + 1, textY + 1 + font.lineHeight, color);
 			} else {
-				graphics.drawString(font, "_", cursorX, textY, color | 0xFF000000);
+				graphics.drawString(font, "_", cursorX, textY, color);
 			}
 		}
-		if (highlight != cursor) {
-			int highlightX = textX + font.width(shown.substring(0, Math.max(0, Math.min(highlight, shown.length()))));
-			graphics.fill(Math.min(cursorX, highlightX), textY - 1, Math.max(cursorX, highlightX), textY + 1 + font.lineHeight, 0x800000FF);
-		}
+	}
+
+	private int textX() {
+		if (!centered) return bordered ? getX() + 4 : getX();
+		return getX() + (width - font.width(font.plainSubstrByWidth(value.substring(displayPos), getInnerWidth()))) / 2;
+	}
+
+	/** Mojang's since 1.21.6: the text sits in the middle of the box. */
+	public void setCentered(boolean centered) {
+		this.centered = centered;
 	}
 
 	public void setMaxLength(int length) {

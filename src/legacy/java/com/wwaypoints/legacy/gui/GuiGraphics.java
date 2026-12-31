@@ -87,6 +87,17 @@ public final class GuiGraphics {
 	}
 
 	public void fillGradient(int x1, int y1, int x2, int y2, int topArgb, int bottomArgb) {
+		fill(x1, y1, x2, y2, topArgb, bottomArgb, GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+	}
+
+	/** Newer versions' text selection: inverts what is there, then adds blue, so white on black turns blue on white. */
+	public void textHighlight(int x1, int y1, int x2, int y2) {
+		fill(x1, y1, x2, y2, -1, -1, GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR);
+		fill(x1, y1, x2, y2, 0xFF0000FF, 0xFF0000FF, GL11.GL_ONE, GL11.GL_ONE);
+		GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+	}
+
+	private void fill(int x1, int y1, int x2, int y2, int topArgb, int bottomArgb, int sourceBlend, int targetBlend) {
 		if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
 		if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
 		if (x1 == x2 || y1 == y2) return;
@@ -94,7 +105,7 @@ public final class GuiGraphics {
 		GlStateManager.disableTexture();
 		GlStateManager.enableBlend();
 		GlStateManager.disableAlphaTest();
-		GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+		GlStateManager.blendFuncSeparate(sourceBlend, targetBlend, GL11.GL_ONE, GL11.GL_ZERO);
 		GlStateManager.shadeModel(GL11.GL_SMOOTH);
 		Tesselator tesselator = Tesselator.getInstance();
 		BufferBuilder buffer = tesselator.getBuffer();
@@ -153,6 +164,14 @@ public final class GuiGraphics {
 		} else {
 			applyScissor(outer);
 		}
+	}
+
+	/** Whether a point in the current pose lies inside the clipped area. */
+	public boolean showsPoint(int x, int y) {
+		int[] area = scissors.peek();
+		if (area == null) return true;
+		double[] point = pose.last().pose().apply(x, y, 0.0);
+		return point[0] >= area[0] && point[0] < area[2] && point[1] >= area[1] && point[1] < area[3];
 	}
 
 	/** The screen-space bounds of a pose-space rectangle. */

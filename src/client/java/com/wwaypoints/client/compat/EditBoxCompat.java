@@ -12,7 +12,7 @@ public final class EditBoxCompat {
 
 	public static void setCentered(EditBox editBox, boolean centered) {
 		if (editBox == null) return;
-		//? if >=1.21.6 {
+		//? if >=1.21.6 || ornithe {
 		editBox.setCentered(centered);
 		//?}
 	}

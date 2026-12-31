@@ -31,7 +31,8 @@ public abstract class AbstractWidget implements Renderable, GuiEventListener, Na
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		if (!visible) return;
-		isHovered = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height;
+		// The part of a list row that is scrolled out of sight doesn't light up
+		isHovered = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height && graphics.showsPoint(mouseX, mouseY);
 		renderWidget(graphics, mouseX, mouseY, partialTick);
 		if (tooltip != null && isHovered) graphics.setTooltipForNextFrame(tooltip.lines(), mouseX, mouseY);
 	}
