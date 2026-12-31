@@ -73,7 +73,7 @@ tasks.processResources {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     exclude("wwaypoints.client.mixins.json", "wwaypoints.accesswidener", "META-INF/neoforge.mods.toml", "META-INF/mods.toml", "quilt.mod.json")
     filesMatching("fabric.mod.json") {
-        if (file.absolutePath.contains("legacy")) expand(mapOf("version" to project.version)) else exclude()
+        if (file.absolutePath.contains("legacy")) expand(mapOf("version" to project.property("mod.version"))) else exclude()
     }
     // 1.8.9 reads key=value .lang files named like en_US.lang, not the newer JSON ones
     doLast {
