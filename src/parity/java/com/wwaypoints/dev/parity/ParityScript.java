@@ -127,6 +127,17 @@ final class ParityScript {
 			for (char symbol : "\u2190\u2192\u2026\u2013\u2014\u2022\u25B6\u2620\u2019\u201C\u201D\u00B7\u00D7\u00B0".toCharArray())
 				widths.addProperty(String.valueOf(symbol), ParityGame.client().font.width(String.valueOf(symbol)));
 			all.add("textWidths", widths);
+			// Label icons size their letter by the part of it the font really fills
+			JsonObject inks = new JsonObject();
+			for (java.lang.reflect.Method method : Class.forName("com.wwaypoints.render.TextInkMetrics").getDeclaredMethods()) {
+				if (!method.getName().equals("measureTextInkBounds")) continue;
+				method.setAccessible(true);
+				for (String letter : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789agy".split("")) {
+					Object ink = method.invoke(null, ParityGame.client().font, letter, false);
+					inks.addProperty(letter, ParityReflect.read(ink, "left") + "," + ParityReflect.read(ink, "top") + "," + ParityReflect.read(ink, "right") + "," + ParityReflect.read(ink, "bottom"));
+				}
+			}
+			all.add("letterInk", inks);
 			JsonObject names = new JsonObject();
 			for (String key : ("a m 1 0 minus equal comma period slash semicolon apostrophe left.bracket right.bracket backslash grave.accent space tab "
 				+ "enter escape backspace delete insert home end page.up page.down up down left right caps.lock num.lock scroll.lock print.screen pause "

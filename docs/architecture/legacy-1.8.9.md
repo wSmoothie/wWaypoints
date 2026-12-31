@@ -28,6 +28,13 @@ branch (`//? if !ornithe` / `elif ornithe`) instead of a stand-in; keep those na
 - **Camera.** `Camera.getPosition()` is the eye, like Mojang's. 1.8.9 draws the world
   relative to the feet, so the world render hook raises the GL origin by the eye height
   and fires before the hand pass (which resets the matrices).
+- **Look of 1.21.11.** Widgets follow 1.21.11, not 1.20.1: text boxes draw inside their bounds, can centre their text and
+  invert selected text. `LegacyScreenHost` draws `renderBackground` before each window, so a window that dims the world
+  itself must override it on 1.8.9 too.
+- **Outlines.** `ScreenLines` draws them as rectangles measured in screen pixels, like the newer line shader. GL's own lines
+  are thinner on a slant and sink into the ground. Before the first outline of a frame the world hook adds the depth of
+  water, ice and stained glass, which 1.8.9 doesn't keep.
+- **Label letters.** `GlyphInk` reads which pixels a letter fills from the active font picture.
 - **Drawing order.** `GuiGraphics` turns the depth test off, so later drawing covers earlier drawing; items turn it on for
   themselves only. `SymbolGlyphs` draws the arrows, dashes and other symbols 1.8.9's pixel font lacks: add any new symbol
   used in the mod's own text there and to `legacy_symbols.png`.
@@ -37,7 +44,8 @@ branch (`//? if !ornithe` / `elif ornithe`) instead of a stand-in; keep those na
   is drawn into a scratch framebuffer and composited at its alpha (`ItemOpacity`),
   like the newer versions' `LegacyItemAlphaRenderer`. Translucent text turns blending
   on, and `GuiGraphics.finish()` hands back the GL colour and blend state it found.
-- **Input.** Keys are GLFW-numbered at the edge; `KeyMapping` wraps 1.8.9 key bindings
+- **Input.** 1.8.9 reads input once a tick; `LegacyScreenHost.handleFrameInputs` reads it every frame while one of our
+  windows is open, or drags and scrolling move 20 times a second. Keys are GLFW-numbered at the edge; `KeyMapping` wraps 1.8.9 key bindings
   and keeps a Mojang-style click count. `Options.keyMappings` follows 1.8.9's binding
   list when something else replaces it. `options.txt` stores bindings as numeric LWJGL
   codes (`0` is unbound), so code that reads the file directly (`BackupKeybindings`,

@@ -219,7 +219,10 @@ final class ParityGame {
 			result.addProperty("visible", WidgetVisibility.get(widget));
 			result.addProperty("focused", widget.isFocused());
 		}
-		if (child instanceof EditBox box) result.addProperty("value", box.getValue());
+		if (child instanceof EditBox box) {
+			result.addProperty("value", box.getValue());
+			result.addProperty("centered", Boolean.TRUE.equals(ParityReflect.read(box, "centered")));
+		}
 		return result;
 	}
 

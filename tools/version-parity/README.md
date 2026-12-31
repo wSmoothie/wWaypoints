@@ -15,11 +15,11 @@ Starting a server means accepting the [Minecraft EULA](https://aka.ms/MinecraftE
 screen: under `xvfb-run` on Linux, or on a private desktop on Windows.
 
 An unexpected difference fails the comparison. Fix it, or add it to `expected.json` with the reason. A window much blurrier
-than in 1.21.11 fails too, if Pillow is installed. Other picture differences never do, because Minecraft's own font, items
+than in 1.21.11, or with a lighter or darker world behind it, fails too, if Pillow is installed. Other picture differences never do, because Minecraft's own font, items
 and lighting change between versions, so look through them after visual changes.
 
 The script calls the open window directly. It doesn't press real keys, share between two accounts or judge how something
-feels. Released jars never contain it: the code in `src/parity` is only built with `-PwwaypointsParity=true`.
+feels. Drag a slider and scroll by hand, or with real mouse messages and a recording, after changing how input arrives. Released jars never contain it: the code in `src/parity` is only built with `-PwwaypointsParity=true`.
 
 To cover a new window or action, add a step to `ParityScript`. It must not need Minecraft classes that only some versions
 have; put those in `ParityGame`.

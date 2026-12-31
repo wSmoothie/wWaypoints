@@ -84,12 +84,26 @@ def sharpness(path):
         return ImageStat.Stat(middle.filter(ImageFilter.FIND_EDGES)).mean[0]
 
 
+def backdrop(path, world):
+    """How bright the world beside a window is, next to the same world with no window open. None without Pillow."""
+    try:
+        from PIL import Image, ImageStat
+    except ImportError:
+        return None
+
+    def brightness(file):
+        with Image.open(file) as picture:
+            width, height = picture.size
+            return ImageStat.Stat(picture.crop((width // 100, height // 4, width // 10, height * 3 // 4)).convert("L")).mean[0]
+    return brightness(path) / max(1.0, brightness(world))
+
+
 def compare(base_folder, folder):
     found = []
     base, other = load(base_folder / "inventory.json"), load(folder / "inventory.json")
     if not base or not other:
         return [("inventory", "", "recorded" if base else "missing", "recorded" if other else "missing")]
-    for part in ("defaults", "keybinds", "commands", "textWidths", "keyNames"):
+    for part in ("defaults", "keybinds", "commands", "textWidths", "letterInk", "keyNames"):
         a, b = base.get(part, {}), other.get(part, {})
         if part in ("keybinds", "commands"):
             a, b = named(a), named(b)
@@ -113,6 +127,11 @@ def compare(base_folder, folder):
             p, q = (sharpness(f / "screenshots" / s["picture"]) for f, s in ((base_folder, x), (folder, y)))
             if p and q and q < p * 0.6:
                 found.append((name, "picture", "sharp", f"blurred, {q / p:.0%} of the detail"))
+            if "world" in a and "world" in b:
+                p, q = (backdrop(f / "screenshots" / s["picture"], f / "screenshots" / world["picture"])
+                        for f, s, world in ((base_folder, x, a["world"]), (folder, y, b["world"])))
+                if p is not None and q is not None and abs(p - q) > 0.08:
+                    found.append((name, "backdrop", f"{p:.0%} as bright as the world", f"{q:.0%}"))
         found += [(name, "saved." + p, m, n) for p, m, n in differences(stable(x.get("saved")), stable(y.get("saved")))]
     return found
 
@@ -166,7 +185,7 @@ def main():
         def table(items):
             for _, what, a, b in items:
                 rows.append(f"<tr><td>{html.escape(what)}<td>{html.escape(short(a))}<td>{html.escape(short(b))}")
-        for part in ("inventory", "defaults", "keybinds", "commands", "textWidths", "keyNames"):
+        for part in ("inventory", "defaults", "keybinds", "commands", "textWidths", "letterInk", "keyNames"):
             if by_step.get(part):
                 rows.append(f"<h2>{part}</h2><table>")
                 table(by_step[part])
