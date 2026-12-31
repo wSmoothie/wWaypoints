@@ -105,7 +105,9 @@ public final class BlockState {
 	}
 
 	private com.wwaypoints.legacy.world.item.Item findItem() {
-		com.wwaypoints.legacy.world.item.Item base = getBlock().asItem();
+		// glowing ore is a block of its own without an item
+		com.wwaypoints.legacy.world.item.Item base = (state.getBlock() == net.minecraft.block.Blocks.LIT_REDSTONE_ORE
+			? Block.of(net.minecraft.block.Blocks.REDSTONE_ORE) : getBlock()).asItem();
 		if (base.unwrap() == null) return base;
 		int meta = variantMeta(state.getBlock(), state);
 		if (state.getBlock() instanceof net.minecraft.block.SkullBlock && world != null && pos != null) {
