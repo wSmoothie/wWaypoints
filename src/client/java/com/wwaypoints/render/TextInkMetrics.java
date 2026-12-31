@@ -235,8 +235,8 @@ final class TextInkMetrics {
 
 import net.minecraft.client.gui.Font;
 
-// 1.8.9: the bitmap font draws every glyph in an 8-pixel cell from the top of the line, so ink bounds follow from the
-// advance width; there are no glyph providers to scan.
+// 1.8.9: there are no glyph providers, so plain letters are read from the font's own picture. Anything else counts as a
+// full 8-pixel cell.
 final class TextInkMetrics {
 	private static final int GLYPH_CELL = 8;
 
@@ -247,7 +247,26 @@ final class TextInkMetrics {
 		if (font == null || text == null || text.isEmpty()) {
 			return new TextInkBounds(0, 0, 1, 1);
 		}
-		return fallbackTextInkBounds(Math.max(1, font.width(text) - 1), GLYPH_CELL, includeShadow);
+		TextInkBounds letters = font.unwrap().getUnicode() ? null : letterBounds(font, text, includeShadow);
+		return letters != null ? letters : fallbackTextInkBounds(Math.max(1, font.width(text) - 1), GLYPH_CELL, includeShadow);
+	}
+
+	private static TextInkBounds letterBounds(Font font, String text, boolean includeShadow) {
+		float penX = 0.0F, left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = 0.0F, bottom = 0.0F;
+		for (int i = 0; i < text.length(); i++) {
+			float[] ink = com.wwaypoints.legacy.gui.GlyphInk.of(text.charAt(i));
+			if (ink == null) return null;
+			if (ink.length > 0) {
+				left = Math.min(left, penX + ink[0]);
+				top = Math.min(top, ink[1]);
+				right = Math.max(right, penX + ink[2]);
+				bottom = Math.max(bottom, ink[3]);
+			}
+			penX += font.width(text.substring(i, i + 1));
+		}
+		if (right <= 0.0F) return new TextInkBounds(0, 0, 1, 1);
+		int shadow = includeShadow ? 1 : 0;
+		return new TextInkBounds((int) Math.floor(left), (int) Math.floor(top), (int) Math.ceil(right) + shadow, (int) Math.ceil(bottom) + shadow);
 	}
 
 	static TextInkBounds fallbackTextInkBounds(int advance, int lineHeight, boolean includeShadow) {
