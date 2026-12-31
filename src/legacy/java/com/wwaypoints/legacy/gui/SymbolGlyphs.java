@@ -6,15 +6,18 @@ import net.minecraft.resource.Identifier;
 import org.lwjgl.opengl.GL11;
 
 /**
- * The symbols wWaypoints' own text uses that 1.8.9's pixel font lacks. The game draws them from its half-size Unicode
+ * The symbols wWaypoints' own text uses that 1.8.9's pixel font lacks or draws at another width. The game draws them from its half-size Unicode
  * font, which loses most of its pixels at the menus' scale, so an arrow showed as a dash or not at all. Newer versions
- * have them in the pixel font. {@code legacy_symbols.png} holds one 8x8 cell per entry of {@link #SYMBOLS}.
+ * have them in the pixel font. {@code legacy_symbols.png} holds one 9x8 cell per entry of {@link #SYMBOLS}.
  */
 final class SymbolGlyphs {
-	static final String SYMBOLS = "\u2190\u2192\u2026\u2013\u2014\u2022\u25B6";
-	private static final int[] ADVANCES = {8, 8, 8, 7, 9, 5, 6};
+	static final String SYMBOLS = "\u2190\u2192\u2026\u2013\u2014\u2022\u25B6\u00B7\u00D7\u00B0";
+	/** Below this every character is plain text, which most strings are. */
+	private static final char FIRST = '\u00B0';
+	/** The widths newer versions give them. */
+	private static final int[] ADVANCES = {8, 8, 8, 7, 9, 3, 7, 2, 6, 5};
 	private static final int CELL = 9;
-	private static final int SHEET = 64;
+	private static final int SHEET = 128;
 	private static final Identifier TEXTURE = new Identifier("wwaypoints", "textures/gui/legacy_symbols.png");
 
 	private SymbolGlyphs() {
@@ -30,14 +33,14 @@ final class SymbolGlyphs {
 	}
 
 	static boolean isSymbol(char character) {
-		return character >= '\u2013' && SYMBOLS.indexOf(character) >= 0;
+		return character >= FIRST && SYMBOLS.indexOf(character) >= 0;
 	}
 
 	/** Whether the game's renderer can't be handed this text as it is. */
 	static boolean needsHelp(String text) {
 		for (int i = 0; i < text.length(); i++) {
 			char character = text.charAt(i);
-			if (character >= '\u2013' && (isSymbol(character) || plain(character) != character)) return true;
+			if (character >= FIRST && (isSymbol(character) || plain(character) != character)) return true;
 		}
 		return false;
 	}
